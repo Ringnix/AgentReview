@@ -1,0 +1,103 @@
+# ===== 凭据与配置（严禁提交） =====
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets/
+application-local.yml
+application-local.yaml
+application-local.properties
+
+# ===== Java / Maven =====
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+*.class
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+ENV/
+env/
+pip-wheel-metadata/
+.eggs/
+*.egg-info/
+*.egg
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# ===== Node / 前端 =====
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# ===== IDE =====
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+!.vscode/extensions.json
+.settings/
+.project
+.classpath
+.factorypath
+.sts4-cache/
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 运行时数据 =====
+logs/
+*.log
+uploads/
+storage/
+data/
+tmp/
+temp/
+
+# ===== 数据库导出（含真实数据） =====
+*.sql.bak
+dump.sql
+backup/
+
+# ===== 课程材料（学校文档不进代码仓库） =====
+*.docx
+*.doc
+*.pdf
