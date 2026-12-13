@@ -1,0 +1,94 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-create-agent-execution
+      author: agentreview
+      changes:
+        - createTable:
+            tableName: agent_execution
+            remarks: 单个 Agent 的执行记录；detector_type 区分 PMD/CHECKSTYLE/LLM
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_agent_execution
+                    nullable: false
+              - column:
+                  name: task_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: agent_name
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: agent_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: detector_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempt_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: duration_ms
+                  type: BIGINT
+              - column:
+                  name: prompt_tokens
+                  type: INT
+              - column:
+                  name: completion_tokens
+                  type: INT
+              - column:
+                  name: error_code
+                  type: VARCHAR(50)
+              - column:
+                  name: error_message
+                  type: VARCHAR(1000)
+              - column:
+                  name: raw_result
+                  type: MEDIUMTEXT
+              - column:
+                  name: started_at
+                  type: DATETIME
+              - column:
+                  name: finished_at
+                  type: DATETIME
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: agent_execution
+            indexName: uk_task_agent
+            unique: true
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: agent_name
+        - createIndex:
+            tableName: agent_execution
+            indexName: idx_agent_task
+            columns:
+              - column:
+                  name: task_id

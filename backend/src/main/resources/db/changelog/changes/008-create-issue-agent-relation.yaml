@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: 008-create-issue-agent-relation
+      author: agentreview
+      changes:
+        - createTable:
+            tableName: issue_agent_relation
+            remarks: 问题与 Agent 执行的关联，支持多来源追溯
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_issue_agent_relation
+                    nullable: false
+              - column:
+                  name: issue_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: agent_execution_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: raw_issue_json
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: issue_agent_relation
+            indexName: uk_issue_agent
+            unique: true
+            columns:
+              - column:
+                  name: issue_id
+              - column:
+                  name: agent_execution_id
+        - createIndex:
+            tableName: issue_agent_relation
+            indexName: idx_iar_agent
+            columns:
+              - column:
+                  name: agent_execution_id

@@ -1,0 +1,68 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: agent-review-backend
+  datasource:
+    # 敏感值全部来自环境变量，配置文件只保留占位符
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_SIZE_MB:10}MB
+      max-request-size: ${MAX_UPLOAD_SIZE_MB:10}MB
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    enabled: true
+  jackson:
+    date-format: yyyy-MM-dd'T'HH:mm:ssXXX
+    time-zone: Asia/Shanghai
+    default-property-inclusion: always
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expire-hours: 24
+  ai-service:
+    base-url: ${AI_SERVICE_BASE_URL:http://127.0.0.1:8000}
+    shared-secret: ${AI_SERVICE_SHARED_SECRET}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 15000
+  storage:
+    root: ${STORAGE_ROOT}
+  upload:
+    max-files: 50
+    max-file-size-bytes: 262144
+    max-total-size-bytes: 10485760
+    max-uncompressed-size-bytes: 52428800
+    max-zip-entries: 2000
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: INFO
+    com.agentreview: INFO

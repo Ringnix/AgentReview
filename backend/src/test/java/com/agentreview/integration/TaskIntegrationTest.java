@@ -1,0 +1,307 @@
+package com.agentreview.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+
+class TaskIntegrationTest extends IntegrationTestSupport {
+
+    private static final String PASSWORD = "Passw0rd!123";
+
+    private Long createProject(String token, String name) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of("name", name));
+        MvcResult result = mockMvc.perform(post("/api/projects")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        return dataOf(result).path("id").asLong();
+    }
+
+    private Long createSubmission(String token, Long projectId) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId,
+                "fileName", "OrderService.java",
+                "code", "public class OrderService {\n  public int f(String s) { return s.length(); }\n}"));
+        MvcResult result = mockMvc.perform(post("/api/submissions/snippet")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        return dataOf(result).path("submissionId").asLong();
+    }
+
+    private Long createTask(String token, Long projectId, Long submissionId, String mode) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId,
+                "submissionId", submissionId,
+                "reviewMode", mode));
+        MvcResult result = mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        return dataOf(result).path("taskId").asLong();
+    }
+
+    @Test
+    @DisplayName("创建规则模式任务并查询详情、进度与 Agent 状态")
+    void shouldCreateRuleModeTask() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+
+        MvcResult createResult = mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectId", projectId,
+                                "submissionId", submissionId,
+                                "reviewMode", "RULE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewMode").value("RULE"))
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.enabledAgents.length()").value(4))
+                .andReturn();
+
+        Long taskId = dataOf(createResult).path("taskId").asLong();
+
+        mockMvc.perform(get("/api/review-tasks/" + taskId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewMode").value("RULE"))
+                .andExpect(jsonPath("$.data.agents.length()").value(4))
+                .andExpect(jsonPath("$.data.agents[0].detectorType").value("PMD"));
+
+        mockMvc.perform(get("/api/review-tasks/" + taskId + "/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.progressPercent").value(0))
+                .andExpect(jsonPath("$.data.stage").value("WAITING"));
+
+        mockMvc.perform(get("/api/review-tasks/" + taskId + "/agents")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(4));
+    }
+
+    @Test
+    @DisplayName("QualityAgent 在规则模式下使用 CHECKSTYLE 检测器")
+    void shouldUseCheckstyleForQualityAgent() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+        Long taskId = createTask(token, projectId, submissionId, "RULE");
+
+        MvcResult result = mockMvc.perform(get("/api/review-tasks/" + taskId + "/agents")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode agents = dataOf(result);
+        String qualityDetector = null;
+        for (JsonNode agent : agents) {
+            if ("QualityAgent".equals(agent.path("agentName").asText())) {
+                qualityDetector = agent.path("detectorType").asText();
+            }
+        }
+        assertThat(qualityDetector).isEqualTo("CHECKSTYLE");
+    }
+
+    @Test
+    @DisplayName("未指定模式时取系统默认模式")
+    void shouldUseDefaultMode() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+
+        MvcResult result = mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectId", projectId, "submissionId", submissionId))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String mode = dataOf(result).path("reviewMode").asText();
+        assertThat(mode).isIn("AI", "RULE");
+    }
+
+    @Test
+    @DisplayName("非法模式值返回 40001")
+    void shouldRejectInvalidMode() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+
+        mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectId", projectId,
+                                "submissionId", submissionId,
+                                "reviewMode", "HYBRID"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("显式传空 Agent 列表返回 42203")
+    void shouldRejectEmptyAgentList() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId,
+                "submissionId", submissionId,
+                "reviewMode", "RULE",
+                "enabledAgents", List.of()));
+
+        mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42203));
+    }
+
+    @Test
+    @DisplayName("未知 Agent 名称返回 40001")
+    void shouldRejectUnknownAgent() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId,
+                "submissionId", submissionId,
+                "reviewMode", "RULE",
+                "enabledAgents", List.of("NotAnAgent")));
+
+        mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("只启用部分 Agent 时按固定顺序返回")
+    void shouldSupportPartialAgents() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId,
+                "submissionId", submissionId,
+                "reviewMode", "RULE",
+                "enabledAgents", List.of("SecurityAgent", "BugAgent")));
+
+        MvcResult result = mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode agents = dataOf(result).path("enabledAgents");
+        assertThat(agents).hasSize(2);
+        assertThat(agents.get(0).asText()).isEqualTo("BugAgent");
+        assertThat(agents.get(1).asText()).isEqualTo("SecurityAgent");
+    }
+
+    @Test
+    @DisplayName("任务列表只返回自己的任务")
+    void shouldListOnlyOwnTasks() throws Exception {
+        String tokenA = registerAndLogin(uniqueUsername(), PASSWORD);
+        String tokenB = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(tokenA, "A 项目");
+        Long submissionId = createSubmission(tokenA, projectId);
+        Long taskId = createTask(tokenA, projectId, submissionId, "RULE");
+
+        mockMvc.perform(get("/api/review-tasks")
+                        .param("current", "1").param("pageSize", "10")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1));
+
+        mockMvc.perform(get("/api/review-tasks")
+                        .param("current", "1").param("pageSize", "10")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenB)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        mockMvc.perform(get("/api/review-tasks/" + taskId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenB)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    @DisplayName("执行日志可查询")
+    void shouldQueryLogs() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "任务项目");
+        Long submissionId = createSubmission(token, projectId);
+        Long taskId = createTask(token, projectId, submissionId, "RULE");
+
+        mockMvc.perform(get("/api/review-tasks/" + taskId + "/logs")
+                        .param("current", "1").param("pageSize", "20")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].stage").value("DISPATCH"));
+    }
+
+    @Test
+    @DisplayName("任务不存在时返回 40301，不泄露存在性")
+    void shouldNotLeakTaskExistence() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+
+        mockMvc.perform(get("/api/review-tasks/99999999")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    @DisplayName("存在任务的项目不能删除")
+    void shouldRejectDeleteProjectWithTasks() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "有任务的项目");
+        Long submissionId = createSubmission(token, projectId);
+        createTask(token, projectId, submissionId, "RULE");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/projects/" + projectId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40902));
+    }
+
+    @Test
+    @DisplayName("项目评审历史接口返回该项目下的任务")
+    void shouldListProjectTaskHistory() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "历史项目");
+        Long submissionId = createSubmission(token, projectId);
+        createTask(token, projectId, submissionId, "RULE");
+
+        mockMvc.perform(get("/api/projects/" + projectId + "/review-tasks")
+                        .param("current", "1").param("pageSize", "10")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1));
+    }
+}

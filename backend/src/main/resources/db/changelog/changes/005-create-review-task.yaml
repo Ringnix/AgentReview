@@ -1,0 +1,123 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-create-review-task
+      author: agentreview
+      changes:
+        - createTable:
+            tableName: review_task
+            remarks: 评审任务及状态；review_mode 区分规则模式与 AI 模式
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_review_task
+                    nullable: false
+              - column:
+                  name: project_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: submission_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: review_mode
+                  type: VARCHAR(20)
+                  defaultValue: AI
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scope_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scope_json
+                  type: TEXT
+              - column:
+                  name: enabled_agents
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: severity_filter
+                  type: VARCHAR(100)
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total_files
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: issue_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: error_code
+                  type: VARCHAR(50)
+              - column:
+                  name: error_message
+                  type: VARCHAR(1000)
+              - column:
+                  name: started_at
+                  type: DATETIME
+              - column:
+                  name: finished_at
+                  type: DATETIME
+              - column:
+                  name: duration_ms
+                  type: BIGINT
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: review_task
+            indexName: idx_task_project
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: review_task
+            indexName: idx_task_creator
+            columns:
+              - column:
+                  name: created_by
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: review_task
+            indexName: idx_task_status
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: created_at

@@ -1,0 +1,121 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-create-review-issue
+      author: agentreview
+      changes:
+        - createTable:
+            tableName: review_issue
+            remarks: 评审问题及用户处理状态
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_review_issue
+                    nullable: false
+              - column:
+                  name: task_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_path
+                  type: VARCHAR(500)
+              - column:
+                  name: start_line
+                  type: INT
+              - column:
+                  name: end_line
+                  type: INT
+              - column:
+                  name: category
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: severity
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: TEXT
+              - column:
+                  name: evidence
+                  type: TEXT
+              - column:
+                  name: suggestion
+                  type: TEXT
+              - column:
+                  name: confidence
+                  type: DECIMAL(3,2)
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  defaultValue: OPEN
+                  constraints:
+                    nullable: false
+              - column:
+                  name: verify_flag
+                  type: VARCHAR(20)
+                  defaultValue: UNVERIFIED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: conflict_flag
+                  type: TINYINT(1)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_id
+                  type: VARCHAR(100)
+              - column:
+                  name: status_updated_by
+                  type: BIGINT
+              - column:
+                  name: status_updated_at
+                  type: DATETIME
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: review_issue
+            indexName: idx_issue_task_sev
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: severity
+        - createIndex:
+            tableName: review_issue
+            indexName: idx_issue_task_cat
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: category
+        - createIndex:
+            tableName: review_issue
+            indexName: idx_issue_task_status
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: status

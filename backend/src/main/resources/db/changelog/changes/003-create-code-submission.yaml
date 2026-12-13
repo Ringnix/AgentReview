@@ -1,0 +1,77 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-create-code-submission
+      author: agentreview
+      changes:
+        - createTable:
+            tableName: code_submission
+            remarks: 代码提交记录（ZIP / 文件 / 片段）
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_code_submission
+                    nullable: false
+              - column:
+                  name: project_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: submit_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: java_file_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total_size
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: storage_path
+                  type: VARCHAR(500)
+              - column:
+                  name: snippet_text
+                  type: MEDIUMTEXT
+              - column:
+                  name: snippet_filename
+                  type: VARCHAR(255)
+              - column:
+                  name: error_message
+                  type: VARCHAR(500)
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: code_submission
+            indexName: idx_sub_project
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: created_at

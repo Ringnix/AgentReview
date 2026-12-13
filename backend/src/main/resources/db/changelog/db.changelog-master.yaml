@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-create-sys-user.yaml
+  - include:
+      file: db/changelog/changes/002-create-code-project.yaml
+  - include:
+      file: db/changelog/changes/003-create-code-submission.yaml
+  - include:
+      file: db/changelog/changes/004-create-submitted-file.yaml
+  - include:
+      file: db/changelog/changes/005-create-review-task.yaml
+  - include:
+      file: db/changelog/changes/006-create-agent-execution.yaml
+  - include:
+      file: db/changelog/changes/007-create-review-issue.yaml
+  - include:
+      file: db/changelog/changes/008-create-issue-agent-relation.yaml
+  - include:
+      file: db/changelog/changes/009-create-review-report.yaml
+  - include:
+      file: db/changelog/changes/010-create-task-log.yaml
+  - include:
+      file: db/changelog/changes/011-create-sys-config.yaml
+  - include:
+      file: db/changelog/changes/012-init-config-data.yaml

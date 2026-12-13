@@ -1,0 +1,55 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-create-review-report
+      author: agentreview
+      changes:
+        - createTable:
+            tableName: review_report
+            remarks: 最终评审报告及摘要；一个任务一份报告
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_review_report
+                    nullable: false
+              - column:
+                  name: task_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: summary
+                  type: TEXT
+              - column:
+                  name: conclusion
+                  type: VARCHAR(20)
+              - column:
+                  name: statistics_json
+                  type: TEXT
+              - column:
+                  name: coverage_note
+                  type: TEXT
+              - column:
+                  name: content_md
+                  type: MEDIUMTEXT
+              - column:
+                  name: generated_at
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: review_report
+            indexName: uk_report_task
+            unique: true
+            columns:
+              - column:
+                  name: task_id

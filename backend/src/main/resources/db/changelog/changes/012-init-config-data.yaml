@@ -1,0 +1,46 @@
+databaseChangeLog:
+  - changeSet:
+      id: 012-init-config-data
+      author: agentreview
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM sys_config WHERE config_key = 'default_review_mode'
+      changes:
+        - insert:
+            tableName: sys_config
+            columns:
+              - column:
+                  name: config_key
+                  value: default_review_mode
+              - column:
+                  name: config_value
+                  value: AI
+              - column:
+                  name: description
+                  value: 系统默认评审模式：RULE（规则模式）或 AI（连接大模型）
+        - insert:
+            tableName: sys_config
+            columns:
+              - column:
+                  name: config_key
+                  value: glm_model
+              - column:
+                  name: config_value
+                  value: glm-4-flash
+              - column:
+                  name: description
+                  value: 智谱模型名称（非敏感，密钥只来自环境变量 GLM_API_KEY）
+        - insert:
+            tableName: sys_config
+            columns:
+              - column:
+                  name: config_key
+                  value: max_upload_size_mb
+              - column:
+                  name: config_value
+                  value: '10'
+              - column:
+                  name: description
+                  value: 单次上传体积上限（MB）

@@ -1,0 +1,78 @@
+package com.agentreview.integration;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import com.agentreview.common.Result;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * 集成测试基类。
+ *
+ * <p>约定：造数只做 INSERT，不执行 DELETE/UPDATE/TRUNCATE；用户名带随机后缀保证唯一。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+abstract class IntegrationTestSupport {
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    @Autowired
+    protected ObjectMapper objectMapper;
+
+    protected String uniqueUsername() {
+        return "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+
+    /** 注册并登录，返回 Bearer 令牌。 */
+    protected String registerAndLogin(String username, String password) throws Exception {
+        String registerBody = objectMapper.writeValueAsString(java.util.Map.of(
+                "username", username,
+                "password", password));
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .status().isOk());
+
+        return login(username, password);
+    }
+
+    protected String login(String username, String password) throws Exception {
+        String body = objectMapper.writeValueAsString(java.util.Map.of(
+                "username", username,
+                "password", password));
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .status().isOk())
+                .andReturn();
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        return root.path("data").path("token").asText();
+    }
+
+    protected String bearer(String token) {
+        return "Bearer " + token;
+    }
+
+    /** 读取响应中的 data 节点。 */
+    protected JsonNode dataOf(MvcResult result) throws Exception {
+        String content = result.getResponse().getContentAsString();
+        Result<?> ignored = objectMapper.readValue(content, Result.class);
+        return objectMapper.readTree(content).path("data");
+    }
+
+    /** 读取响应中的 code。 */
+    protected int codeOf(MvcResult result) throws Exception {
+        return objectMapper.readTree(result.getResponse().getContentAsString()).path("code").asInt();
+    }
+}

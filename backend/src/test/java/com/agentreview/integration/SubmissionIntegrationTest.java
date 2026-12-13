@@ -1,0 +1,245 @@
+package com.agentreview.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MvcResult;
+
+class SubmissionIntegrationTest extends IntegrationTestSupport {
+
+    private static final String PASSWORD = "Passw0rd!123";
+
+    private Long createProject(String token, String name) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of("name", name));
+        MvcResult result = mockMvc.perform(post("/api/projects")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        return dataOf(result).path("id").asLong();
+    }
+
+    @Test
+    @DisplayName("提交代码片段并读取文件内容")
+    void shouldSubmitSnippetAndReadContent() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "片段项目");
+
+        String code = "public class OrderService {\n    public int f(String s) {\n        return s.length();\n    }\n}";
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId, "fileName", "OrderService.java", "code", code));
+
+        MvcResult result = mockMvc.perform(post("/api/submissions/snippet")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitType").value("SNIPPET"))
+                .andExpect(jsonPath("$.data.status").value("READY"))
+                .andExpect(jsonPath("$.data.javaFileCount").value(1))
+                .andReturn();
+
+        JsonNode data = dataOf(result);
+        Long submissionId = data.path("submissionId").asLong();
+        Long fileId = data.path("fileTree").get(0).path("fileId").asLong();
+        assertThat(data.path("fileTree").get(0).path("lineCount").asInt()).isEqualTo(5);
+
+        mockMvc.perform(get("/api/submissions/" + submissionId + "/files/" + fileId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contentTruncated").value(false))
+                .andExpect(jsonPath("$.data.content").value(code));
+    }
+
+    @Test
+    @DisplayName("片段文件名非 .java 时返回 40003")
+    void shouldRejectNonJavaSnippet() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "片段项目");
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId, "fileName", "notes.txt", "code", "hello"));
+        mockMvc.perform(post("/api/submissions/snippet")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003));
+    }
+
+    @Test
+    @DisplayName("上传 Java 文件成功并识别为 Java")
+    void shouldUploadJavaFiles() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "文件项目");
+
+        MockMultipartFile file = new MockMultipartFile(
+                "files", "Main.java", "text/plain",
+                "public class Main {}".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/submissions/files")
+                        .file(file)
+                        .param("projectId", String.valueOf(projectId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitType").value("FILES"))
+                .andExpect(jsonPath("$.data.javaFileCount").value(1));
+    }
+
+    @Test
+    @DisplayName("上传非 Java 文件返回 40003")
+    void shouldRejectNonJavaUpload() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "文件项目");
+
+        MockMultipartFile file = new MockMultipartFile(
+                "files", "readme.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/submissions/files")
+                        .file(file)
+                        .param("projectId", String.valueOf(projectId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003));
+    }
+
+    @Test
+    @DisplayName("上传正常 ZIP 成功并统计 Java 文件")
+    void shouldUploadZip() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "ZIP 项目");
+
+        byte[] zip = buildZip(Map.of(
+                "src/Main.java", "public class Main {}",
+                "src/Util.java", "public class Util {}",
+                "README.md", "# readme"));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "project.zip", "application/zip", zip);
+
+        mockMvc.perform(multipart("/api/submissions/zip")
+                        .file(file)
+                        .param("projectId", String.valueOf(projectId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submitType").value("ZIP"))
+                .andExpect(jsonPath("$.data.fileCount").value(3))
+                .andExpect(jsonPath("$.data.javaFileCount").value(2));
+    }
+
+    @Test
+    @DisplayName("含路径穿越条目的 ZIP 被拒绝")
+    void shouldRejectTraversalZip() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "恶意 ZIP 项目");
+
+        byte[] zip = buildZip(Map.of("../escaped.java", "boom"));
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "evil.zip", "application/zip", zip);
+
+        mockMvc.perform(multipart("/api/submissions/zip")
+                        .file(file)
+                        .param("projectId", String.valueOf(projectId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40005));
+    }
+
+    @Test
+    @DisplayName("ZIP 中没有 Java 文件时返回 42204")
+    void shouldRejectZipWithoutJava() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "无 Java 项目");
+
+        byte[] zip = buildZip(Map.of("README.md", "# readme"));
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "nojava.zip", "application/zip", zip);
+
+        mockMvc.perform(multipart("/api/submissions/zip")
+                        .file(file)
+                        .param("projectId", String.valueOf(projectId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42204));
+    }
+
+    @Test
+    @DisplayName("非 .zip 后缀返回 40003")
+    void shouldRejectNonZipFile() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "项目");
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "project.tar", "application/octet-stream", new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/submissions/zip")
+                        .file(file)
+                        .param("projectId", String.valueOf(projectId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003));
+    }
+
+    @Test
+    @DisplayName("不能访问他人提交")
+    void shouldRejectOtherUsersSubmission() throws Exception {
+        String tokenA = registerAndLogin(uniqueUsername(), PASSWORD);
+        String tokenB = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(tokenA, "A 项目");
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId, "fileName", "A.java", "code", "class A {}"));
+        MvcResult result = mockMvc.perform(post("/api/submissions/snippet")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenA))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long submissionId = dataOf(result).path("submissionId").asLong();
+
+        mockMvc.perform(get("/api/submissions/" + submissionId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenB)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    @DisplayName("不能向他人项目提交代码")
+    void shouldRejectSubmitToOthersProject() throws Exception {
+        String tokenA = registerAndLogin(uniqueUsername(), PASSWORD);
+        String tokenB = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(tokenA, "A 项目");
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "projectId", projectId, "fileName", "A.java", "code", "class A {}"));
+        mockMvc.perform(post("/api/submissions/snippet")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenB))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    private byte[] buildZip(Map<String, String> entries) throws Exception {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (ZipArchiveOutputStream zos = new ZipArchiveOutputStream(bos)) {
+            for (Map.Entry<String, String> e : entries.entrySet()) {
+                zos.putArchiveEntry(new ZipArchiveEntry(e.getKey()));
+                zos.write(e.getValue().getBytes(StandardCharsets.UTF_8));
+                zos.closeArchiveEntry();
+            }
+        }
+        return bos.toByteArray();
+    }
+}
