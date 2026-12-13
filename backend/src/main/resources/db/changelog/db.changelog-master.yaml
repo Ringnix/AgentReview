@@ -25,3 +25,5 @@ databaseChangeLog:
       file: db/changelog/changes/012-init-config-data.yaml
   - include:
       file: db/changelog/changes/013-task-run-version.yaml
+  - include:
+      file: db/changelog/changes/014-task-review-model.yaml

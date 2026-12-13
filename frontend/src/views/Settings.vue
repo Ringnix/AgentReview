@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '../ui-feedback'
 import { account, api } from '../api'
 import { modes } from '../labels'
 import { useResource } from '../useResource'
@@ -8,20 +8,36 @@ import StateBlock from '../components/StateBlock.vue'
 import Pill from '../components/Pill.vue'
 
 const { data, error, pending, refresh } = useResource(async () => {
-  const [profile, config] = await Promise.all([api('GET', '/users/me'), api('GET', '/admin/review-mode')])
-  const model = profile.role === 'ADMIN' ? await api('GET', '/admin/model-config') : null
-  return { profile, config, model }
+  const [profile, config, models] = await Promise.all([
+    api('GET', '/users/me'), api('GET', '/admin/review-mode'), api('GET', '/admin/review-model'),
+  ])
+  return { profile, config, models }
 })
 const profileForm = reactive({ displayName: '', email: '' })
 const passwordForm = reactive({ oldPassword: '', newPassword: '', repeatPassword: '' })
 const profileError = ref('')
 const passwordError = ref('')
 const saving = ref('')
+const modelForm = reactive({ provider: 'GLM', model: '' })
+const modelError = ref('')
+const providerLabels = { GLM: '智谱 GLM', DEEPSEEK: 'DeepSeek', OPENAI: 'OpenAI' }
 watch(data, value => {
   if (!value) return
   profileForm.displayName = value.profile.displayName || ''
   profileForm.email = value.profile.email || ''
+  Object.assign(modelForm, value.models.selected)
 })
+
+async function saveModel() {
+  saving.value = 'model'
+  modelError.value = ''
+  try {
+    await api('PUT', '/admin/review-model', { provider: modelForm.provider, model: modelForm.model.trim() })
+    await refresh()
+    ElMessage.success('评审模型已保存')
+  } catch (failure) { modelError.value = failure.message }
+  finally { saving.value = '' }
+}
 
 async function saveProfile() {
   saving.value = 'profile'
@@ -75,9 +91,25 @@ async function savePassword() {
             </form>
           </section>
         </div>
+        <section class="panel form-panel">
+          <header class="panel-heading"><div><h2>AI 模型配置</h2><p>此设置用于你的新 AI 评审任务。</p></div></header>
+          <form class="stack-form" @submit.prevent="saveModel">
+            <label>模型提供方
+              <select v-model="modelForm.provider" @change="modelForm.model = modelForm.provider === data.models.selected.provider ? data.models.selected.model : ''">
+                <option v-for="option in data.models.providers" :key="option.provider" :value="option.provider">{{ providerLabels[option.provider] }}</option>
+              </select>
+            </label>
+            <label>模型 ID<input v-model="modelForm.model" required maxlength="120" placeholder="例如 deepseek-flash"></label>
+            <p v-for="option in data.models.providers.filter(item => item.provider === modelForm.provider)" :key="option.provider" class="muted">
+              <code>{{ option.credential }}</code> {{ option.configured ? '已配置' : '未配置，请在服务端设置后重启 Java 和 Python 服务。' }}
+            </p>
+            <p v-if="modelError" class="error-text" role="alert">{{ modelError }}</p>
+            <button class="button button-primary align-start" :disabled="!!saving">保存模型</button>
+          </form>
+        </section>
         <section class="panel detail-panel">
           <header class="panel-heading"><div><h2>评审服务</h2><p>可用模式与服务端配置</p></div><Pill :value="data.config.aiModeAvailable ? 'SUCCESS' : 'SKIPPED'" :label="data.config.aiModeAvailable ? 'AI 已配置' : 'AI 未配置'" /></header>
-          <dl class="facts"><div><dt>默认评审模式</dt><dd>{{ modes[data.config.defaultReviewMode] }}</dd></div><div><dt>规则评审</dt><dd>{{ data.config.ruleModeAvailable ? '可用' : '不可用' }}</dd></div><template v-if="data.model"><div><dt>模型</dt><dd>{{ data.model.model }}</dd></div><div><dt>服务提供方</dt><dd>{{ data.model.provider }}</dd></div></template></dl>
+          <dl class="facts"><div><dt>默认评审模式</dt><dd>{{ modes[data.config.defaultReviewMode] }}</dd></div><div><dt>规则评审</dt><dd>{{ data.config.ruleModeAvailable ? '可用' : '不可用' }}</dd></div><div><dt>模型</dt><dd>{{ data.config.model }}</dd></div><div><dt>服务提供方</dt><dd>{{ providerLabels[data.config.provider] }}</dd></div></dl>
         </section>
       </template>
     </StateBlock>

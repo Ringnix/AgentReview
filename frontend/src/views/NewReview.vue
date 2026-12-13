@@ -113,8 +113,8 @@ async function run(start) {
           <legend class="sr-only">评审配置</legend>
           <div class="panel-heading"><div><h2>评审配置</h2><p>配置只应用于本次评审。</p></div></div>
           <div class="stack-form">
-            <label>评审模式<select v-model="mode" required><option value="RULE">规则评审 · PMD / Checkstyle</option><option value="AI" :disabled="!data.config.aiModeAvailable">AI 评审 · GLM</option></select></label>
-            <p v-if="mode === 'AI'" class="inline-note">AI 模式会将本次选定的 Java 源码发送至已配置的 GLM 服务。</p>
+            <label>评审模式<select v-model="mode" required><option value="RULE">规则评审 · PMD / Checkstyle</option><option value="AI" :disabled="!data.config.aiModeAvailable">AI 评审 · {{ data.config.model }}</option></select></label>
+            <p v-if="mode === 'AI'" class="inline-note">AI 模式会将本次选定的 Java 源码发送至 {{ data.config.provider }} 服务。</p>
             <p v-else-if="!data.config.aiModeAvailable" class="muted">{{ data.config.aiModeUnavailableReason || '当前仅支持规则评审。' }}</p>
             <div class="agent-options" aria-label="评审维度"><strong>评审维度</strong><label v-for="(label, name) in agents" :key="name" class="check-line"><input v-model="selectedAgents" type="checkbox" :value="name"><span>{{ label }}</span></label></div>
             <p v-if="actionError" class="error-text" role="alert">{{ actionError }}</p>

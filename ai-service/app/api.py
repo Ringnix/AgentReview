@@ -43,7 +43,7 @@ def health() -> HealthResponse:
                             detail="服务未就绪")
     return HealthResponse(
         status="UP",
-        ai_mode_available=_settings.ai_mode_available,
+        ai_mode_available=_settings.review_provider_available,
         glm_base_url=_settings.glm_base_url,
         glm_model=_settings.glm_model,
     )

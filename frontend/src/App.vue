@@ -1,17 +1,31 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Activity, Blocks, Braces, ClipboardList, FileCheck2, FolderKanban, LayoutDashboard,
-  LogOut, Menu, Plus, ScanLine, Settings2, X,
+  Menu, ScanLine, Settings2, X,
 } from '@lucide/vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, notice, confirmation, settleConfirmation } from './ui-feedback'
+import ReviewDialog from './components/ReviewDialog.vue'
+import LogoutButton from './components/LogoutButton.vue'
+import GithubButton from './components/GithubButton.vue'
+import { LiquidGlass } from './components/liquid-glass'
 import { account, api, setSession, token } from './api'
 
-defineProps({ locale: Object })
 const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
+const topbarProgress = ref(0)
+const topbarScrollDistance = 144
+let previousScroll = 0
+
+function resizeTopbar() {
+  const scroll = Math.max(0, window.scrollY)
+  const delta = scroll - previousScroll
+  previousScroll = scroll
+  topbarProgress.value = scroll === 0 ? 0
+    : Math.max(0, Math.min(1, topbarProgress.value + delta / topbarScrollDistance))
+}
 const nav = [
   { name: 'dashboard', path: '/', label: '工作台', icon: LayoutDashboard },
   { name: 'projects', path: '/projects', label: '项目管理', icon: FolderKanban },
@@ -21,12 +35,20 @@ const nav = [
   { name: 'reports', path: '/reports', label: '报告与历史', icon: FileCheck2 },
 ]
 onMounted(async () => {
+  previousScroll = Math.max(0, window.scrollY)
+  topbarProgress.value = Math.min(1, previousScroll / topbarScrollDistance)
+  window.addEventListener('scroll', resizeTopbar, { passive: true })
   if (token.value && !account.value) {
     try { account.value = await api('GET', '/users/me') }
     catch (error) { if (token.value) ElMessage.error(error.message) }
   }
 })
-watch(() => route.fullPath, () => { menuOpen.value = false })
+onBeforeUnmount(() => window.removeEventListener('scroll', resizeTopbar))
+watch(() => route.fullPath, () => {
+  menuOpen.value = false
+  topbarProgress.value = 0
+  previousScroll = Math.max(0, window.scrollY)
+})
 
 async function logout() {
   try {
@@ -41,7 +63,6 @@ async function logout() {
 </script>
 
 <template>
-  <el-config-provider :locale="locale">
   <RouterView v-if="route.meta.public" />
   <div v-else-if="token" class="app-shell">
     <a class="skip-link" href="#main">跳到主要内容</a>
@@ -64,25 +85,32 @@ async function logout() {
         <div class="account">
           <div class="avatar">{{ (account?.displayName || account?.username || 'A').slice(0, 1).toUpperCase() }}</div>
           <div class="account-label"><strong>{{ account?.displayName || account?.username || '评审账号' }}</strong><small>{{ account?.role === 'ADMIN' ? '管理员' : '项目成员' }}</small></div>
-          <button class="icon-button" aria-label="退出登录" title="退出登录" @click="logout"><LogOut :size="17" /></button>
+          <LogoutButton @click="logout" />
         </div>
       </div>
     </aside>
 
     <div class="workspace">
-      <header class="topbar">
+      <LiquidGlass as="header" class="topbar" :frost="4.2" :style="{ '--topbar-progress': topbarProgress }">
         <div class="breadcrumb">
           <button class="icon-button mobile-menu" :aria-expanded="menuOpen" aria-label="切换导航" @click="menuOpen = !menuOpen">
             <X v-if="menuOpen" :size="22" /><Menu v-else :size="22" />
           </button>
           <Blocks :size="16" /><span>工作空间</span><span class="crumb-divider">/</span><strong>{{ route.meta.title }}</strong>
         </div>
-        <RouterLink class="button button-primary top-action" to="/review"><Plus :size="17" /> 发起评审</RouterLink>
-      </header>
+        <GithubButton />
+      </LiquidGlass>
       <main id="main" class="main-content" tabindex="-1">
         <RouterView v-slot="{ Component }"><component :is="Component" :key="route.name" /></RouterView>
       </main>
     </div>
   </div>
-  </el-config-provider>
+  <div v-if="notice" class="review-notice" :class="notice.kind === 'alert' ? 'warning-text' : 'inline-note'" :role="notice.kind">{{ notice.text }}</div>
+  <ReviewDialog :model-value="!!confirmation" :title="confirmation?.title" @update:model-value="settleConfirmation(false)">
+    <p>{{ confirmation?.message }}</p>
+    <div class="actions form-actions">
+      <button class="button button-outline" @click="settleConfirmation(false)">{{ confirmation?.options.cancelButtonText || '取消' }}</button>
+      <button class="button button-primary" @click="settleConfirmation(true)">{{ confirmation?.options.confirmButtonText || '确认' }}</button>
+    </div>
+  </ReviewDialog>
 </template>

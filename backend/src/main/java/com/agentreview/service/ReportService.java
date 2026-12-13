@@ -68,6 +68,26 @@ public class ReportService {
                 .inSql(ReviewReport::getTaskId, ownedTaskSubquery(userId, query))
                 .orderByDesc(ReviewReport::getGeneratedAt)
                 .orderByDesc(ReviewReport::getId);
+        if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
+            wrapper.apply("""
+                    (LOCATE(LOWER({0}), LOWER(review_report.summary)) > 0
+                      OR EXISTS (
+                        SELECT 1 FROM review_task task
+                        JOIN code_project project ON project.id = task.project_id
+                        WHERE task.id = review_report.task_id AND project.user_id = task.created_by
+                          AND (
+                            LOCATE(LOWER({0}), LOWER(project.name)) > 0
+                            OR LOCATE(LOWER({0}), LOWER(project.description)) > 0
+                            OR LOCATE(LOWER({0}), LOWER(project.branch)) > 0
+                            OR EXISTS (
+                              SELECT 1 FROM submitted_file source_file
+                              WHERE source_file.submission_id = task.submission_id
+                                AND LOCATE(LOWER({0}), LOWER(source_file.file_path)) > 0
+                            )
+                          )
+                      ))
+                    """, query.getKeyword().strip());
+        }
         if (query.getFrom() != null) {
             wrapper.ge(ReviewReport::getGeneratedAt, query.getFrom().atStartOfDay());
         }

@@ -1,17 +1,19 @@
 <script setup>
+import ReviewPagination from '../components/ReviewPagination.vue'
 import { reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Download, ListChecks, Search } from '@lucide/vue'
-import { ElMessage } from 'element-plus'
+import { ArrowLeft, Download, ListChecks } from '@lucide/vue'
+import { ElMessage } from '../ui-feedback'
 import { api, downloadReport } from '../api'
 import { agents, categories, conclusions, dateTime, modes, severities } from '../labels'
 import { useResource } from '../useResource'
 import Pill from '../components/Pill.vue'
 import StateBlock from '../components/StateBlock.vue'
+import SearchField from '../components/SearchField.vue'
 
 const route = useRoute()
 const page = ref(1)
-const form = reactive({ taskId: '', projectId: '', from: '', to: '' })
+const form = reactive({ keyword: '', from: '', to: '' })
 const filters = ref({})
 const downloading = ref(false)
 const id = () => route.params.id
@@ -23,7 +25,7 @@ watch(id, () => { page.value = 1 })
 
 function filter() {
   page.value = 1
-  filters.value = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+  filters.value = { keyword: form.keyword.trim() || undefined, from: form.from || undefined, to: form.to || undefined }
 }
 async function download() {
   downloading.value = true
@@ -37,17 +39,15 @@ async function download() {
   <div class="page-flow">
     <header class="page-heading">
       <div><RouterLink v-if="id()" to="/reports" class="back-link"><ArrowLeft :size="15" /> 返回报告历史</RouterLink>
-        <h1>{{ id() ? `评审报告 #${id()}` : '报告与历史' }}</h1><p>{{ id() ? '查看评审结论、覆盖范围与问题统计。' : '按项目、任务或日期查询已生成的报告。' }}</p></div>
+        <h1>{{ id() ? `评审报告 #${id()}` : '报告与历史' }}</h1><p>{{ id() ? '查看评审结论、覆盖范围与问题统计。' : '按关键词或日期查询已生成的报告。' }}</p></div>
       <button v-if="id() && data" class="button button-primary" :disabled="downloading" @click="download"><Download :size="17" /> {{ downloading ? '正在导出…' : '导出 Markdown' }}</button>
     </header>
     <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
       <section v-if="data && !id()" class="panel table-panel">
-        <form class="toolbar report-filters" @submit.prevent="filter">
-          <input v-model="form.projectId" type="number" min="1" aria-label="项目 ID" placeholder="项目 ID">
-          <input v-model="form.taskId" type="number" min="1" aria-label="任务 ID" placeholder="任务 ID">
+        <form class="toolbar report-filters" role="search" aria-label="历史报告查询" @submit.prevent="filter">
           <label>开始日期<input v-model="form.from" type="date" :max="form.to || undefined"></label>
           <label>结束日期<input v-model="form.to" type="date" :min="form.from || undefined"></label>
-          <button class="button button-outline"><Search :size="16" /> 查询</button>
+          <SearchField v-model="form.keyword" type="search" maxlength="200" aria-label="报告关键词" placeholder="搜索项目名称、说明或文件" submit-label="搜索" />
         </form>
         <StateBlock v-if="!data.records.length" empty message="没有符合条件的报告" />
         <div v-else class="table-scroll"><table class="data-table">
@@ -57,7 +57,7 @@ async function download() {
             <td>{{ modes[report.reviewMode] }}</td><td><Pill :value="report.conclusion" :label="conclusions[report.conclusion]" /></td><td>{{ report.issueCount }}</td><td>{{ dateTime(report.generatedAt) }}</td>
           </tr></tbody>
         </table></div>
-        <el-pagination v-if="data.total > 10" v-model:current-page="page" class="pagination" layout="prev, pager, next" :page-size="10" :total="data.total" />
+        <ReviewPagination v-if="data.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.total" />
       </section>
       <div v-else-if="data" class="page-flow compact-flow">
         <section class="panel detail-panel">

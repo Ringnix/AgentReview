@@ -1,9 +1,15 @@
+<!--
+From Uiverse.io by JohnnyCSilva - https://uiverse.io/JohnnyCSilva/bad-cheetah-74
+MIT License, Copyright (c) JohnnyCSilva (João Silva)
+-->
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Braces } from '@lucide/vue'
+import { Braces, LockKeyhole, UserRound } from '@lucide/vue'
 import { api, setSession } from '../api'
-import AgentMap from '../components/AgentMap.vue'
+import DitherVeil from '../components/DitherVeil.vue'
+import DotGrid from '../components/DotGrid.vue'
+import loginPhoto from '../assets/login-dither.jpg'
 
 const router = useRouter()
 const route = useRoute()
@@ -35,24 +41,168 @@ async function submit() {
 <template>
   <main class="login-shell">
     <section class="login-showcase">
+      <DitherVeil class="login-veil" :src="loginPhoto" fit="cover" :style="{ backgroundImage: `url(${loginPhoto})` }" />
+      <DotGrid
+        class="login-particles"
+        base-color="#83817d"
+        active-color="#a09b95"
+        :dot-size="2"
+        :gap="11"
+        :opacity=".55"
+        :proximity="80"
+        :strength=".35"
+        :swell=".35"
+        :click-shock="false"
+      />
       <div class="brand"><span class="brand-mark"><Braces :size="24" /></span><span>AgentReview<small>代码评审工作台</small></span></div>
-      <div class="login-showcase-content">
-        <h1>让每次代码评审<br>都可追溯</h1>
-        <p>提交 Java 源码，按维度查看问题、证据和修改建议。</p>
-        <AgentMap />
-      </div>
     </section>
     <section class="login-form-area">
-      <form class="login-form" @submit.prevent="submit">
-        <h2>{{ isRegister ? '创建账号' : '登录工作台' }}</h2>
-        <p>使用你的 AgentReview 账号开始评审。</p>
-        <label>用户名<input v-model="form.username" required autocomplete="username" maxlength="20" :minlength="isRegister ? 4 : undefined" :pattern="isRegister ? '[A-Za-z0-9_]+' : undefined" placeholder="输入用户名"></label>
-        <label v-if="isRegister">显示名称 <span class="muted">（可选）</span><input v-model="form.displayName" autocomplete="nickname" maxlength="50" placeholder="输入显示名称"></label>
-        <label>密码<input v-model="form.password" required type="password" :autocomplete="isRegister ? 'new-password' : 'current-password'" :minlength="isRegister ? 8 : undefined" maxlength="32" placeholder="输入密码"></label>
+      <form class="uiverse-login" @submit.prevent="submit">
+        <h1>{{ isRegister ? '创建账号' : '登录工作台' }}</h1>
+        <label for="login-username">用户名</label>
+        <div class="uiverse-login-field">
+          <UserRound :size="20" aria-hidden="true" />
+          <input id="login-username" v-model="form.username" name="username" required autocomplete="username" maxlength="20" :minlength="isRegister ? 4 : undefined" :pattern="isRegister ? '[A-Za-z0-9_]+' : undefined" placeholder="输入用户名">
+        </div>
+        <template v-if="isRegister">
+          <label for="login-display-name">显示名称（可选）</label>
+          <div class="uiverse-login-field">
+            <UserRound :size="20" aria-hidden="true" />
+            <input id="login-display-name" v-model="form.displayName" name="displayName" autocomplete="nickname" maxlength="50" placeholder="输入显示名称">
+          </div>
+        </template>
+        <label for="login-password">密码</label>
+        <div class="uiverse-login-field">
+          <LockKeyhole :size="20" aria-hidden="true" />
+          <input id="login-password" v-model="form.password" name="password" required type="password" :autocomplete="isRegister ? 'new-password' : 'current-password'" :minlength="isRegister ? 8 : undefined" maxlength="32" placeholder="输入密码">
+        </div>
         <p v-if="error" class="error-text" role="alert">{{ error }}</p>
-        <button class="button button-primary login-submit" :disabled="busy">{{ busy ? '正在处理…' : isRegister ? '创建并登录' : '登录' }}<ArrowRight :size="18" /></button>
-        <button type="button" class="text-button" :disabled="busy" @click="isRegister = !isRegister; error = ''">{{ isRegister ? '使用已有账号登录' : '创建账号' }}</button>
+        <button class="uiverse-login-submit" type="submit" :disabled="busy">{{ busy ? '处理中…' : isRegister ? '创建并登录' : '登录' }}</button>
+        <p class="uiverse-login-choice">
+          {{ isRegister ? '已有账号？' : '还没有账号？' }}
+          <button type="button" :disabled="busy" @click="isRegister = !isRegister; error = ''">{{ isRegister ? '使用已有账号登录' : '创建账号' }}</button>
+        </p>
       </form>
     </section>
   </main>
 </template>
+
+<style scoped>
+.login-shell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+.login-showcase {
+  position: relative;
+  padding: clamp(18px, 2.3vw, 32px) clamp(20px, 2.6vw, 38px);
+}
+.login-showcase .brand {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 0 12px #fff;
+}
+.login-showcase > .login-veil {
+  z-index: 0;
+  right: -64px;
+  opacity: .34;
+  mask-image: linear-gradient(90deg, #000 0 49%, #000c 65%, #0006 83%, transparent 100%);
+}
+.login-showcase > .login-particles {
+  z-index: 1;
+  inset: 0 -96px 0 auto;
+  width: clamp(220px, 27vw, 400px);
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #0009 63%, transparent 100%);
+}
+.login-form-area {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 33px 22px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-particles :deep(canvas) {
+    animation: login-particle-drift 18s ease-in-out infinite alternate;
+  }
+  @keyframes login-particle-drift {
+    from { transform: translate(-5px, -7px) scale(1.035); }
+    to { transform: translate(5px, 7px) scale(1.035); }
+  }
+}
+
+@media (max-width: 575px) {
+  .login-shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .login-showcase { min-height: clamp(125px, 22dvh, 180px); }
+  .login-showcase > .login-veil {
+    inset: 0 0 -24px;
+    mask-image: linear-gradient(#000 0 18%, #000a 52%, transparent 100%);
+  }
+  .login-showcase > .login-particles {
+    inset: 33% 0 -34px;
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 38%, transparent 100%);
+  }
+  .login-form-area { place-items: start center; padding-block: 12px 24px; }
+}
+
+.uiverse-login {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 450px);
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: 20px;
+  background-color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.uiverse-login h1 { margin-bottom: 8px; font-size: 26px; }
+.uiverse-login > label { color: #151717; font-weight: 600; }
+.uiverse-login-field {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding-left: 10px;
+  border: 1.5px solid #ecedec;
+  border-radius: 10px;
+  transition: border-color .2s ease-in-out;
+}
+.uiverse-login-field:focus-within { border-color: #2d79f3; }
+.uiverse-login-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin-left: 10px;
+  padding: 0 10px 0 0;
+  border: none;
+  border-radius: 10px;
+  outline: none;
+  background: transparent;
+}
+.uiverse-login-submit {
+  width: 100%;
+  height: 50px;
+  margin: 20px 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: #151717;
+  color: white;
+  font-size: 15px;
+  font-weight: 500;
+}
+.uiverse-login-choice { margin: 5px 0; text-align: center; font-size: 14px; }
+.uiverse-login-choice button {
+  margin-left: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #215db9;
+  font-weight: 500;
+}
+</style>

@@ -1,8 +1,5 @@
 import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
-import { ElConfigProvider, ElDialog, ElDrawer, ElPagination, ElProgress } from 'element-plus'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import 'element-plus/dist/index.css'
 import '@fontsource-variable/inter'
 import './styles.css'
 import App from './App.vue'
@@ -33,8 +30,4 @@ watch(token, value => {
   if (!value && !route.meta.public) router.replace({ name: 'login', query: { next: route.fullPath } })
 })
 
-const app = createApp(App, { locale: zhCn })
-for (const component of [ElConfigProvider, ElDialog, ElDrawer, ElPagination, ElProgress]) {
-  app.use(component)
-}
-app.use(router).mount('#app')
+createApp(App).use(router).mount('#app')

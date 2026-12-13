@@ -1,6 +1,8 @@
 # AgentReview 前端
 
-Vue 3、Vite、Element Plus、Axios 和 Vue Router。前端通过同源 `/api` 访问 Java 后端，AI 模式由 Java 转发给 Python 服务。
+Vue 3、Vite、Axios 和 Vue Router。界面样式采用 Uiverse 表单与控件、React Bits 动画的 Vue 适配。应用以 HTML 表单、表格和对话框实现原生交互，Lucide 提供图标资源。前端通过同源 `/api` 访问 Java 后端，AI 模式由 Java 转发给 Python 服务。
+
+系统设置可为当前账号保存智谱 GLM、DeepSeek 或 OpenAI 的模型 ID。Java 和 Python 进程需配置对应的 `GLM_API_KEY`、`DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`。新任务使用创建时的模型配置，同一任务重试时沿用该配置。
 
 ## 启动
 
@@ -35,7 +37,7 @@ npm run preview
 | 任务中心 | 任务列表、进度、Agent 执行状态、失败信息、取消、重试、日志 | FR-43—FR-50 |
 | 评审结果 | 问题列表、详情、文件行号定位、筛选、状态反馈 | FR-51—FR-58 |
 | 报告与历史 | 报告概览与详情、Markdown 导出、历史报告 | FR-59—FR-65 |
-| 系统设置 | 个人资料、修改密码、评审模式可用性、管理员模型配置查询 | FR-05、FR-06、FR-29、FR-72 |
+| 系统设置 | 个人资料、修改密码、评审模式可用性、个人 AI 模型配置 | FR-05、FR-06、FR-29、FR-72 |
 
 ## 浏览器验收
 
@@ -48,7 +50,7 @@ npm run test:e2e
 
 如果本机已经安装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge`。配置真实 GLM 且启动 Python 后，设置 `AGENTREVIEW_TEST_AI=1` 来额外执行真实 AI 的取消与重试测试。
 
-当前后端支持 Markdown 导出和只读模型查询。PDF 导出、报告对比、模型配置写入与系统级日志界面留待相关后端能力补齐。任务日志已在任务中心提供。
+当前后端支持 Markdown 导出和个人 AI 模型配置。任务日志可在任务中心查看。PDF 导出、报告对比与系统级日志仍待扩展。
 
 ## 约定
 

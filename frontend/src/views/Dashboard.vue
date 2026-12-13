@@ -1,3 +1,7 @@
+<!--
+From Uiverse.io by kamehame-ha - https://uiverse.io/kamehame-ha/chilly-snake-91
+MIT License, Copyright (c) kamehame-ha (kameHame HA)
+-->
 <script setup>
 import { computed } from 'vue'
 import { ArrowRight, FileWarning, FolderKanban, GitPullRequest, Plus } from '@lucide/vue'
@@ -5,6 +9,7 @@ import { api } from '../api'
 import { number, severities } from '../labels'
 import { useResource } from '../useResource'
 import AgentMap from '../components/AgentMap.vue'
+import DotGrid from '../components/DotGrid.vue'
 import StateBlock from '../components/StateBlock.vue'
 import TaskTable from '../components/TaskTable.vue'
 
@@ -33,10 +38,11 @@ const severityMax = computed(() => Math.max(1, ...severityRows.value.map(row => 
   <div class="page-flow">
     <header class="page-heading"><div><h1>评审工作台</h1><p>查看项目、评审进度与代码质量。</p></div></header>
     <section class="hero">
+      <DotGrid base-color="#cececa" active-color="#6d6d68" :dot-size="3" :gap="14" :fade=".15" />
       <div class="hero-copy">
+        <span class="spark" aria-hidden="true" />
         <h2>从源码到可追溯的问题</h2>
-        <p>按功能缺陷、安全风险、性能和代码质量四个维度评审 Java 代码。</p>
-        <RouterLink class="button button-light" to="/review"><Plus :size="17" /> 发起评审</RouterLink>
+        <RouterLink class="button button-primary" to="/review"><Plus :size="17" /> 发起评审</RouterLink>
         <RouterLink class="hero-link" to="/projects">查看项目 <ArrowRight :size="15" /></RouterLink>
       </div>
       <AgentMap />
@@ -79,3 +85,26 @@ const severityMax = computed(() => Math.max(1, ...severityRows.value.map(row => 
     </StateBlock>
   </div>
 </template>
+
+<style scoped>
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .metrics-grid { overflow: visible; }
+  .metric {
+    position: relative;
+    transition: transform .4s, filter .4s;
+  }
+  .metric:first-child { border-radius: calc(var(--r) - 1px) 0 0 calc(var(--r) - 1px); }
+  .metric:last-child { border-radius: 0 calc(var(--r) - 1px) calc(var(--r) - 1px) 0; }
+  .metric:hover { z-index: 1; transform: scale(1.1); }
+  .metrics-grid:has(> .metric:hover) > .metric:not(:hover) {
+    filter: blur(10px);
+    transform: scale(.9);
+  }
+}
+
+@media (max-width: 575px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .metric:first-child { border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0; }
+  .metric:last-child { border-radius: 0 0 calc(var(--r) - 1px) calc(var(--r) - 1px); }
+  .metric:hover { transform: scale(1.03); }
+}
+</style>

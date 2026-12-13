@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-task-review-model
+      author: agentreview
+      changes:
+        - addColumn:
+            tableName: review_task
+            columns:
+              - column:
+                  name: review_model
+                  type: VARCHAR(140)

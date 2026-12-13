@@ -6,6 +6,10 @@ import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import com.agentreview.security.CurrentUser;
+import com.agentreview.security.LoginUser;
 
 /**
  * 系统设置查询接口。
@@ -24,14 +28,27 @@ public class AdminController {
     }
 
     @GetMapping("/review-mode")
-    public Result<Map<String, Object>> reviewMode() {
+    public Result<Map<String, Object>> reviewMode(@CurrentUser LoginUser user) {
+        var choice = sysConfigService.selectedModel(user.userId());
+        boolean configured = choice.provider().configured();
         return Result.ok(Map.of(
                 "defaultReviewMode", sysConfigService.defaultReviewMode(),
-                "aiModeAvailable", sysConfigService.aiModeAvailable(),
-                "aiModeUnavailableReason", String.valueOf(
-                        sysConfigService.aiModeUnavailableReason() == null
-                                ? "" : sysConfigService.aiModeUnavailableReason()),
+                "aiModeAvailable", configured,
+                "aiModeUnavailableReason", configured ? "" : "请配置环境变量 " + choice.provider().credential(),
+                "provider", choice.provider(),
+                "model", choice.model(),
                 "ruleModeAvailable", true));
+    }
+
+    @GetMapping("/review-model")
+    public Result<SysConfigService.ModelSettings> reviewModel(@CurrentUser LoginUser user) {
+        return Result.ok(sysConfigService.modelSettings(user.userId()));
+    }
+
+    @PutMapping("/review-model")
+    public Result<SysConfigService.ModelSettings> updateReviewModel(@CurrentUser LoginUser user,
+            @RequestBody SysConfigService.ModelChoice choice) {
+        return Result.ok(sysConfigService.saveModel(user.userId(), choice));
     }
 
     @GetMapping("/model-config")

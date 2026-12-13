@@ -1,6 +1,7 @@
 """配置加载。使用 pydantic-settings，不手写环境变量读取与校验。"""
 
 from functools import lru_cache
+import os
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,12 @@ class Settings(BaseSettings):
     @property
     def ai_mode_available(self) -> bool:
         return bool(self.glm_api_key)
+
+    @property
+    def review_provider_available(self) -> bool:
+        return self.ai_mode_available or any(
+            os.environ.get(name, "").strip() for name in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY")
+        )
 
 
 @lru_cache(maxsize=1)

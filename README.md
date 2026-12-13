@@ -169,7 +169,7 @@ AgentReview/
 
 | 层次 | 技术 |
 |---|---|
-| 前端 | Vue 3 + Vite + Element Plus + Axios + Vue Router |
+| 前端 | Vue 3 + Vite + Uiverse / React Bits 样式适配 + Axios + Vue Router |
 | 业务后端 | Java 17（编译目标）+ Spring Boot 3.4 + Spring Security + MyBatis-Plus |
 | AI 服务 | Python 3.13 + FastAPI + 轻量自定义编排器 |
 | 数据库 | MySQL 8.0 |

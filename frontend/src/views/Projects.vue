@@ -1,12 +1,15 @@
 <script setup>
+import ReviewPagination from '../components/ReviewPagination.vue'
+import ReviewDialog from '../components/ReviewDialog.vue'
 import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, FolderKanban, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowLeft, FolderKanban, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ElMessage, ElMessageBox } from '../ui-feedback'
 import { api } from '../api'
 import { dateTime } from '../labels'
 import { useResource } from '../useResource'
 import StateBlock from '../components/StateBlock.vue'
+import SearchField from '../components/SearchField.vue'
 import TaskTable from '../components/TaskTable.vue'
 
 const route = useRoute()
@@ -77,9 +80,8 @@ async function remove(project) {
     <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
       <template v-if="data?.list">
         <section class="panel table-panel">
-          <form class="toolbar" @submit.prevent="page = 1; keyword = search.trim()">
-            <input v-model="search" aria-label="搜索项目" placeholder="按项目名称搜索">
-            <button class="button button-outline"><Search :size="16" /> 搜索</button>
+          <form class="toolbar" role="search" aria-label="项目搜索" @submit.prevent="page = 1; keyword = search.trim()">
+            <SearchField v-model="search" type="search" aria-label="搜索项目" placeholder="按项目名称搜索" submit-label="搜索" />
           </form>
           <StateBlock v-if="!data.list.records.length" empty :message="keyword ? '没有符合条件的项目' : '还没有代码项目'"><template #empty><button v-if="!keyword" class="text-button" @click="edit()">创建项目</button></template></StateBlock>
           <div v-else class="table-scroll">
@@ -91,7 +93,7 @@ async function remove(project) {
               </tr></tbody>
             </table>
           </div>
-          <el-pagination v-if="data.list.total > 10" v-model:current-page="page" class="pagination" layout="prev, pager, next" :page-size="10" :total="data.list.total" />
+          <ReviewPagination v-if="data.list.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.list.total" />
         </section>
       </template>
       <div v-else-if="data?.project" class="page-flow compact-flow">
@@ -103,12 +105,12 @@ async function remove(project) {
           <header class="panel-heading"><h2>评审历史</h2></header>
           <TaskTable v-if="data.tasks.records.length" :tasks="data.tasks.records" />
           <StateBlock v-else empty message="这个项目还没有评审记录" />
-          <el-pagination v-if="data.tasks.total > 10" v-model:current-page="page" class="pagination" layout="prev, pager, next" :page-size="10" :total="data.tasks.total" />
+          <ReviewPagination v-if="data.tasks.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.tasks.total" />
         </section>
       </div>
     </StateBlock>
 
-    <el-dialog v-model="dialog" :title="editing ? '编辑项目' : '新建项目'" width="min(92vw, 500px)" :close-on-click-modal="!busy">
+    <ReviewDialog v-model="dialog" :title="editing ? '编辑项目' : '新建项目'" width="min(92vw, 500px)" :close-on-click-modal="!busy">
       <form class="stack-form" @submit.prevent="save">
         <label>项目名称<input v-model="form.name" required maxlength="100" placeholder="例如 订单服务"></label>
         <label>项目说明<textarea v-model="form.description" maxlength="500" rows="3" placeholder="简要说明项目用途"></textarea></label>
@@ -117,6 +119,6 @@ async function remove(project) {
         <p v-if="formError" class="error-text" role="alert">{{ formError }}</p>
         <div class="actions form-actions"><button type="button" class="button button-outline" :disabled="busy" @click="dialog = false">取消</button><button class="button button-primary" :disabled="busy">{{ busy ? '正在保存…' : '保存项目' }}</button></div>
       </form>
-    </el-dialog>
+    </ReviewDialog>
   </div>
 </template>

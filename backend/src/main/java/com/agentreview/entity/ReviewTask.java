@@ -18,6 +18,10 @@ public class ReviewTask {
     private Long createdBy;
     /** RULE（规则模式）/ AI（连接大模型）。创建后不可更改。 */
     private String reviewMode;
+    private String reviewModel;
+
+    public String getReviewModel() { return reviewModel; }
+    public void setReviewModel(String reviewModel) { this.reviewModel = reviewModel; }
     /** ALL / FILES / SNIPPET */
     private String scopeType;
     private String scopeJson;

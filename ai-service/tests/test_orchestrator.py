@@ -9,6 +9,25 @@ from app.models import FileInput, ReviewRequest
 from app.orchestrator import Orchestrator, TaskStore, build_numbered_code, split_ranges
 
 
+def test_task_routes_to_its_selected_model(monkeypatch):
+    from unittest.mock import Mock
+
+    custom = Mock()
+    custom.chat.return_value = ('{"issues":[]}', 2, 1)
+    factory = Mock(return_value=custom)
+    monkeypatch.setattr("app.orchestrator.configured_client", factory)
+    settings, store = make_settings(), TaskStore()
+    fallback = Mock()
+    request = make_request()
+    request.agents = ["BugAgent"]
+    request.review_model = "DEEPSEEK:deepseek-flash"
+    Orchestrator(settings, fallback, store).run(request)
+    factory.assert_called_once_with(settings, request.review_model)
+    fallback.chat.assert_not_called()
+    custom.close.assert_called_once()
+    assert store.get(request.task_id).agents[0].status == "SUCCESS"
+
+
 def test_multiple_files_produce_one_json_document():
     store = TaskStore()
     model = MockLlmClient({"issues": [{"title": "sample"}]})

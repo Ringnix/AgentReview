@@ -130,7 +130,7 @@ class ReportIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("报告列表支持按项目、任务与日期查询")
+    @DisplayName("报告列表支持按项目、任务、日期与关键词查询")
     void shouldListReports() throws Exception {
         String token = registerAndLogin(uniqueUsername(), PASSWORD);
         Long projectId = newProject(token, "历史报告项目");
@@ -181,6 +181,22 @@ class ReportIntegrationTest extends IntegrationTestSupport {
                         .param("from", LocalDate.now().plusDays(1).toString()))
                 .andExpect(status().isOk()).andReturn());
         assertThat(outOfRange.path("total").asLong()).isZero();
+
+        for (String keyword : java.util.List.of("历史报告", "  orderservice.java  ")) {
+            JsonNode byKeyword = dataOf(mockMvc.perform(get("/api/reports")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                            .param("keyword", keyword)
+                            .param("to", LocalDate.now().toString()))
+                    .andExpect(status().isOk()).andReturn());
+            assertThat(byKeyword.path("total").asLong()).isEqualTo(1);
+            assertThat(byKeyword.path("records").get(0).path("taskId").asLong()).isEqualTo(taskId);
+        }
+
+        JsonNode unmatchedKeyword = dataOf(mockMvc.perform(get("/api/reports")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .param("keyword", "%"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(unmatchedKeyword.path("total").asLong()).isZero();
     }
 
     @Test
@@ -208,6 +224,7 @@ class ReportIntegrationTest extends IntegrationTestSupport {
         String other = registerAndLogin(uniqueUsername(), PASSWORD);
         JsonNode data = dataOf(mockMvc.perform(get("/api/reports")
                         .header(HttpHeaders.AUTHORIZATION, bearer(other))
+                        .param("keyword", "隔离项目")
                         .param("current", "1").param("pageSize", "20"))
                 .andExpect(status().isOk()).andReturn());
 

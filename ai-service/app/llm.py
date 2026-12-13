@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Protocol
 
@@ -80,10 +81,11 @@ class LlmClient(Protocol):
 class GlmClient:
     """智谱 GLM 实现。"""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, provider: str = "GLM"):
         from openai import OpenAI
 
         self._settings = settings
+        self._provider = provider
         self._client = OpenAI(
             api_key=settings.glm_api_key,
             base_url=settings.glm_base_url,
@@ -105,8 +107,9 @@ class GlmClient:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
-                temperature=self._settings.temperature,
-                max_tokens=self._settings.max_tokens,
+                **({"max_completion_tokens": self._settings.max_tokens} if self._provider == "OPENAI"
+                   else {"temperature": self._settings.temperature, "max_tokens": self._settings.max_tokens}),
+                extra_body={"thinking": {"type": "disabled"}} if self._provider == "DEEPSEEK" else None,
                 # 实测 E-01：该参数可消除 Markdown 围栏；仍保留 Java 侧围栏剥离兜底
                 response_format={"type": "json_object"},
             )
@@ -128,6 +131,26 @@ class GlmClient:
             # 非法 JSON 可重试；Java 侧仍保留解析兜底，但不再静默丢弃
             raise LlmError("PARSE_ERROR", "模型输出不是合法 JSON")
         return text, prompt_tokens, completion_tokens
+
+    def close(self) -> None:
+        self._client.close()
+
+
+def configured_client(settings: Settings, snapshot: str) -> GlmClient:
+    provider, _, model = snapshot.partition(":")
+    endpoints = {
+        "GLM": settings.glm_base_url,
+        "DEEPSEEK": "https://api.deepseek.com",
+        "OPENAI": "https://api.openai.com/v1",
+    }
+    if provider not in endpoints or not model:
+        raise LlmError("LLM_CONFIG_ERROR", "模型配置无效")
+    key = settings.glm_api_key if provider == "GLM" else os.environ.get(f"{provider}_API_KEY")
+    if not key or not key.strip():
+        raise LlmError("LLM_CONFIG_ERROR", f"未配置 {provider}_API_KEY")
+    return GlmClient(settings.model_copy(update={
+        "glm_api_key": key, "glm_base_url": endpoints[provider], "glm_model": model,
+    }), provider)
 
 
 def _map_error(exc: Exception) -> LlmError:

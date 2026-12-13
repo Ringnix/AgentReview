@@ -1,5 +1,6 @@
 package com.agentreview.dto;
 
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
@@ -11,6 +12,8 @@ public class ReportQuery extends PageQuery {
 
     private Long projectId;
     private Long taskId;
+    @Size(max = 200)
+    private String keyword;
     private LocalDate from;
     private LocalDate to;
 
@@ -28,6 +31,14 @@ public class ReportQuery extends PageQuery {
 
     public void setTaskId(Long taskId) {
         this.taskId = taskId;
+    }
+
+    public String getKeyword() {
+        return keyword;
+    }
+
+    public void setKeyword(String keyword) {
+        this.keyword = keyword;
     }
 
     public LocalDate getFrom() {

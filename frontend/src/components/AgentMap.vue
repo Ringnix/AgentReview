@@ -1,21 +1,34 @@
 <script setup>
-import { Braces, Bug, Gauge, Layers3, ShieldCheck } from '@lucide/vue'
+import { Bug, Gauge, Layers3, ShieldCheck } from '@lucide/vue'
+import BounceCards from './BounceCards.vue'
+
 const nodes = [
-  { text: '功能缺陷', icon: Bug, color: 'lilac' },
-  { text: '安全风险', icon: ShieldCheck, color: 'mint' },
-  { text: '性能问题', icon: Gauge, color: 'amber' },
-  { text: '代码质量', icon: Layers3, color: 'blue' },
+  { text: '功能缺陷', icon: Bug },
+  { text: '安全风险', icon: ShieldCheck },
+  { text: '性能问题', icon: Gauge },
+  { text: '代码质量', icon: Layers3 },
 ]
 </script>
 
 <template>
-  <div class="agent-map" aria-label="代码同时交给四个维度进行评审">
-    <div class="map-source"><Braces :size="30" /><span>Java 源码</span></div>
-    <div class="map-branches">
-      <div v-for="node in nodes" :key="node.text" class="map-row">
-        <span class="map-line" />
-        <div class="map-node" :data-color="node.color"><component :is="node.icon" :size="17" /><span>{{ node.text }}</span></div>
-      </div>
-    </div>
-  </div>
+  <BounceCards
+    :items="nodes"
+    :container-width="380"
+    :container-height="250"
+    :card-size="150"
+    :spread="72"
+    :rotation="10"
+    :arc="0"
+    :push-distance="160"
+    :hover-scale="1.06"
+    :bounciness="0.6"
+    :animation-delay="0.5"
+    :animation-stagger="0.06"
+    :border-width="5"
+    border-color="#ffffff"
+    :radius="25"
+    :shadow="true"
+    :enable-hover="true"
+    aria-label="四个评审维度"
+  />
 </template>

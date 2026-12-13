@@ -15,7 +15,7 @@ from loguru import logger
 
 from app.agents import AGENT_ORDER, AGENTS, USER_PROMPT_TEMPLATE, get_role
 from app.config import Settings
-from app.llm import LlmClient, LlmError, read_issue_list
+from app.llm import LlmClient, LlmError, configured_client, read_issue_list
 from app.models import AgentResult, FileInput, ReviewRequest, TaskStatus
 
 
@@ -157,7 +157,11 @@ class Orchestrator:
         prompt_tokens = 0
         completion_tokens = 0
 
+        custom = None
         try:
+            if request.review_model:
+                custom = configured_client(self._settings, request.review_model)
+            client = custom or self._client
             for file in request.files:
                 for start, end in split_ranges(
                         max(file.line_count, 1),
@@ -174,7 +178,7 @@ class Orchestrator:
                         end_line=end,
                         numbered_code=build_numbered_code(file.content, start, end),
                     )
-                    content, pt, ct = self._client.chat(role.system_prompt, user_prompt)
+                    content, pt, ct = client.chat(role.system_prompt, user_prompt)
                     if not content.strip():
                         raise LlmError("PARSE_EMPTY", "模型返回空内容")
                     issues.extend(read_issue_list(content))
@@ -204,7 +208,7 @@ class Orchestrator:
             )
         except Exception as exc:  # noqa: BLE001 - 单个 Agent 失败不影响其他
             duration = int((time.monotonic() - started) * 1000)
-            logger.exception("Agent {} 执行异常", agent_name)
+            logger.error("Agent {} 执行异常：{}", agent_name, type(exc).__name__)
             return AgentResult(
                 agent_name=agent_name,
                 status="FAILED",
@@ -213,3 +217,6 @@ class Orchestrator:
                 error_code="AGENT_ERROR",
                 error_message=type(exc).__name__,
             )
+        finally:
+            if custom:
+                custom.close()

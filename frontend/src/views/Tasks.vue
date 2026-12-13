@@ -1,8 +1,9 @@
 <script setup>
+import ReviewPagination from '../components/ReviewPagination.vue'
 import { onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, FileCheck2, ListChecks, Plus, RefreshCw, Square, Terminal } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '../ui-feedback'
 import { api } from '../api'
 import { agents, agentStatus, dateTime, duration, modes, taskStatus, terminal } from '../labels'
 import { useResource } from '../useResource'
@@ -105,7 +106,7 @@ async function changeTask(operation) {
         </div>
         <TaskTable v-if="data.records.length" :tasks="data.records" />
         <StateBlock v-else empty message="没有符合条件的评审任务" />
-        <el-pagination v-if="data.total > 10" v-model:current-page="page" class="pagination" layout="prev, pager, next" :page-size="10" :total="data.total" />
+        <ReviewPagination v-if="data.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.total" />
       </section>
       <template v-else-if="data?.taskId">
         <section class="panel detail-panel">
@@ -114,7 +115,7 @@ async function changeTask(operation) {
             <Pill :value="progress?.status || data.status" :label="taskStatus[progress?.status || data.status]" />
           </div>
           <div class="detail-body">
-            <el-progress v-if="!terminal.has(data.status)" :percentage="progress?.progressPercent ?? 0" :stroke-width="10" />
+            <progress v-if="!terminal.has(data.status)" class="review-progress" aria-label="评审进度" :value="progress?.progressPercent ?? 0" max="100" />
             <dl class="facts"><div><dt>评审文件</dt><dd>{{ data.totalFiles ?? '—' }}</dd></div><div><dt>问题</dt><dd>{{ data.issueCount ?? '—' }}</dd></div><div><dt>耗时</dt><dd>{{ duration(data.durationMs) }}</dd></div></dl>
             <p v-if="data.errorMessage" class="error-text" role="alert">{{ data.errorMessage }} <code>{{ data.errorCode }}</code></p>
             <p v-if="data.coverageNote" class="warning-text">{{ data.coverageNote }}</p>
@@ -146,7 +147,7 @@ async function changeTask(operation) {
           <StateBlock v-if="showLogs" :error="logs.error.value" :busy="logs.pending.value && !logs.data.value" :empty="logs.data.value?.records.length === 0" message="暂无执行日志" @retry="logs.refresh">
             <template v-if="logs.data.value">
               <ul class="log-list"><li v-for="(entry, index) in logs.data.value.records" :key="index"><time>{{ dateTime(entry.createdAt) }}</time><code>{{ entry.level }}</code><span>{{ entry.message }}</span></li></ul>
-              <el-pagination v-if="logs.data.value.total > 10" v-model:current-page="logPage" class="pagination" layout="prev, pager, next" :page-size="10" :total="logs.data.value.total" />
+              <ReviewPagination v-if="logs.data.value.total > 10" v-model:current-page="logPage" class="pagination" :page-size="10" :total="logs.data.value.total" />
             </template>
           </StateBlock>
         </section>

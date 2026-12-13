@@ -80,6 +80,9 @@ pnpm-debug.log*
 .factorypath
 .sts4-cache/
 
+# ===== 本地设计构建记录 =====
+.finesse/
+
 # ===== 系统 =====
 .DS_Store
 Thumbs.db

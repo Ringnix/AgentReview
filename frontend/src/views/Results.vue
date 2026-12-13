@@ -1,13 +1,16 @@
 <script setup>
+import ReviewPagination from '../components/ReviewPagination.vue'
+import ReviewDialog from '../components/ReviewDialog.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, CodeXml, FileCheck2, Search } from '@lucide/vue'
-import { ElMessage } from 'element-plus'
+import { ArrowLeft, CodeXml, FileCheck2 } from '@lucide/vue'
+import { ElMessage } from '../ui-feedback'
 import { api } from '../api'
 import { agents, categories, issueStatus, severities } from '../labels'
 import { useResource } from '../useResource'
 import Pill from '../components/Pill.vue'
 import StateBlock from '../components/StateBlock.vue'
+import SearchField from '../components/SearchField.vue'
 
 const route = useRoute()
 const page = ref(1)
@@ -75,12 +78,11 @@ async function saveStatus() {
     </header>
     <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
       <section v-if="data" class="panel table-panel">
-        <form v-if="taskId()" class="toolbar" @submit.prevent="page = 1; filters.filePath = filterPath.trim()">
+        <form v-if="taskId()" class="toolbar" role="search" aria-label="评审问题搜索" @submit.prevent="page = 1; filters.filePath = filterPath.trim()">
           <select v-model="filters.severity" aria-label="严重程度" @change="page = 1"><option value="">全部等级</option><option v-for="(label, key) in severities" :key="key" :value="key">{{ label }}</option></select>
           <select v-model="filters.category" aria-label="问题类别" @change="page = 1"><option value="">全部类别</option><option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option></select>
           <select v-model="filters.status" aria-label="问题状态" @change="page = 1"><option value="">全部状态</option><option v-for="(label, key) in issueStatus" :key="key" :value="key">{{ label }}</option></select>
-          <input v-model="filterPath" aria-label="文件路径" placeholder="按文件路径搜索">
-          <button class="button button-outline"><Search :size="16" /> 搜索</button>
+          <SearchField v-model="filterPath" type="search" aria-label="文件路径" placeholder="按文件路径搜索" submit-label="搜索" />
         </form>
         <StateBlock v-if="!data.records.length" empty :message="taskId() ? '没有符合条件的问题' : '还没有已完成的任务'" />
         <div v-else class="table-scroll">
@@ -97,10 +99,10 @@ async function saveStatus() {
             <tbody><tr v-for="task in data.records" :key="task.taskId"><td>{{ task.projectName || '评审任务' }} #{{ task.taskId }}</td><td>{{ task.issueCount }}</td><td><RouterLink class="table-primary" :to="`/results/${task.taskId}`">查看问题</RouterLink></td></tr></tbody>
           </table>
         </div>
-        <el-pagination v-if="data.total > 10" v-model:current-page="page" class="pagination" layout="prev, pager, next" :page-size="10" :total="data.total" />
+        <ReviewPagination v-if="data.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.total" />
       </section>
     </StateBlock>
-    <el-drawer v-model="drawer" title="问题详情" size="min(100vw, 720px)" @closed="issueId = null">
+    <ReviewDialog v-model="drawer" title="问题详情" size="min(100vw, 720px)" @closed="issueId = null">
       <StateBlock :error="issue.error.value" :busy="issue.pending.value && !issue.data.value" @retry="issue.refresh">
         <div v-if="issue.data.value" class="issue-detail stack-form">
           <div class="actions"><Pill :value="issue.data.value.severity" :label="severities[issue.data.value.severity]" /><Pill v-if="needsReview(issue.data.value)" value="WARNING" label="待人工确认" /></div>
@@ -124,6 +126,6 @@ async function saveStatus() {
           <form class="inline-form" @submit.prevent="saveStatus"><label>处理状态<select v-model="selectedStatus"><option v-for="(label, key) in issueStatus" :key="key" :value="key">{{ label }}</option></select></label><button class="button button-primary" :disabled="saving || selectedStatus === issue.data.value.status">保存状态</button></form>
         </div>
       </StateBlock>
-    </el-drawer>
+    </ReviewDialog>
   </div>
 </template>

@@ -4,6 +4,10 @@ import com.agentreview.entity.SysConfig;
 import com.agentreview.mapper.SysConfigMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.stereotype.Service;
+import com.agentreview.common.BizException;
+import com.agentreview.common.ErrorCode;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * 系统非敏感配置读取。
@@ -51,5 +55,56 @@ public class SysConfigService {
 
     public String aiModeUnavailableReason() {
         return aiModeAvailable() ? null : "未配置环境变量 GLM_API_KEY，AI 模式不可用";
+    }
+
+    public enum Provider {
+        GLM, DEEPSEEK, OPENAI;
+
+        public String credential() { return name() + "_API_KEY"; }
+
+        public boolean configured() {
+            String key = System.getenv(credential());
+            return key != null && !key.isBlank();
+        }
+    }
+
+    public record ModelChoice(Provider provider, String model) {
+        public String snapshot() { return provider.name() + ":" + model; }
+    }
+
+    public record ProviderOption(Provider provider, String credential, boolean configured) {}
+    public record ModelSettings(ModelChoice selected, List<ProviderOption> providers) {}
+
+    public ModelChoice readChoice(String snapshot) {
+        if (snapshot == null) {
+            return new ModelChoice(Provider.GLM, System.getenv().getOrDefault(
+                    "GLM_MODEL", getValue(KEY_GLM_MODEL, "glm-4-flash")));
+        }
+        String[] parts = snapshot.split(":", 2);
+        return new ModelChoice(Provider.valueOf(parts[0]), parts[1]);
+    }
+
+    public ModelChoice selectedModel(Long userId) {
+        return readChoice(getValue("review_model." + userId));
+    }
+
+    public ModelSettings modelSettings(Long userId) {
+        return new ModelSettings(selectedModel(userId), Arrays.stream(Provider.values())
+                .map(p -> new ProviderOption(p, p.credential(), p.configured())).toList());
+    }
+
+    public ModelSettings saveModel(Long userId, ModelChoice choice) {
+        if (choice.provider() == null || choice.model() == null
+                || !choice.model().matches("[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请选择提供方并填写有效的模型 ID");
+        }
+        configMapper.savePreference("review_model." + userId, choice.snapshot(), userId);
+        return modelSettings(userId);
+    }
+
+    public void requireConfigured(ModelChoice model) {
+        if (!model.provider().configured()) {
+            throw new BizException(ErrorCode.MODE_UNAVAILABLE, "请配置环境变量 " + model.provider().credential());
+        }
     }
 }

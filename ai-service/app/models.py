@@ -38,6 +38,7 @@ class ReviewRequest(BaseModel):
     task_id: int
     files: list[FileInput]
     agents: list[str]
+    review_model: str | None = Field(default=None, max_length=140)
 
 
 class AgentResult(BaseModel):

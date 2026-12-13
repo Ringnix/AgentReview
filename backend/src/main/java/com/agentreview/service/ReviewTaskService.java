@@ -107,6 +107,11 @@ public class ReviewTaskService {
         task.setSubmissionId(request.submissionId());
         task.setCreatedBy(userId);
         task.setReviewMode(reviewMode);
+        if ("AI".equals(reviewMode)) {
+            var model = sysConfigService.selectedModel(userId);
+            sysConfigService.requireConfigured(model);
+            task.setReviewModel(model.snapshot());
+        }
         task.setScopeType(scopeType);
         task.setScopeJson(toJson(scopeFileIds));
         task.setEnabledAgents(String.join(",", agents));
@@ -189,7 +194,9 @@ public class ReviewTaskService {
         if (requestedAgents != null && !requestedAgents.isEmpty() && !failed.containsAll(agents)) {
             throw new BizException(ErrorCode.ILLEGAL_STATE, "只能指定失败的 Agent");
         }
-        resolveReviewMode(task.getReviewMode());
+        if ("AI".equals(task.getReviewMode())) {
+            sysConfigService.requireConfigured(sysConfigService.readChoice(task.getReviewModel()));
+        }
         int changed = taskMapper.update(null, new LambdaUpdateWrapper<ReviewTask>()
                 .eq(ReviewTask::getId, taskId)
                 .eq(ReviewTask::getStatus, task.getStatus())
@@ -308,10 +315,6 @@ public class ReviewTaskService {
                 ? sysConfigService.defaultReviewMode() : requested.toUpperCase();
         if (!Set.of("RULE", "AI").contains(mode)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "评审模式只能是 RULE 或 AI");
-        }
-        if ("AI".equals(mode) && !sysConfigService.aiModeAvailable()) {
-            throw new BizException(ErrorCode.MODE_UNAVAILABLE,
-                    sysConfigService.aiModeUnavailableReason());
         }
         return mode;
     }

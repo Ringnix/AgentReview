@@ -88,7 +88,7 @@ public class AiReviewRunner {
 
         long runId = task.getRunVersion() == null || task.getRunVersion() == 0
                 ? task.getId() : ThreadLocalRandom.current().nextLong(Long.MIN_VALUE, 0);
-        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames));
+        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames, task.getReviewModel()));
 
         AiDtos.AiTaskStatus status;
         try {
