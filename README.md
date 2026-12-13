@@ -241,7 +241,7 @@ Java 单元与集成测试共 183 个用例，全部通过。阶段 6 的用例�
 
 后端启动后，在 `frontend` 运行 `npm ci` 和 `npm run dev`。浏览器地址以 Vite 输出为准。开发代理、生产构建和浏览器验收详见[前端说明](frontend/README.md)。
 
-Windows PowerShell 7.4+ 可用 `.\backend\start.ps1` 和 `.\frontend\start.ps1` 后台启动。对应目录下的 `stop.ps1` 用于停止。后端 `-WithAi` 可同时启动 Python AI 服务。运行前置条件和参数见[启停说明](docs/综合拓展/07-部署与验收.md#使用启停脚本)。
+Windows 可双击 `backend/start.bat` 和 `frontend/start.bat` 启动，对应的 `stop.bat` 用于停止。控制台会保留执行结果，按键后关闭。双击 `backend/start-ai.bat` 可同时启动 Python AI 服务。运行条件见[启停说明](docs/综合拓展/07-部署与验收.md#双击启停)。
 
 ## 分支与提交规范
 

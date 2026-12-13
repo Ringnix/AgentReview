@@ -17,11 +17,18 @@ if (!$ApiTarget.IsAbsoluteUri -or $ApiTarget.Scheme -notin 'http', 'https' -or $
 
 Invoke-ServiceLock 'frontend' {
     $vite = Join-Path $PSScriptRoot 'node_modules/vite/bin/vite.js'
-    if (!(Test-Path -LiteralPath $vite)) {
-        throw 'Run npm ci in frontend before starting it for the first time.'
-    }
     if ($Dev -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'index.html'))) {
         throw 'Use preview mode for the packaged frontend. Development mode requires the source.'
+    }
+    if (!(Test-Path -LiteralPath $vite)) {
+        Write-Host 'Installing frontend dependencies for the first run...'
+        Push-Location $PSScriptRoot
+        try {
+            & npm.cmd ci
+            if ($LASTEXITCODE -ne 0) { throw 'npm could not install the frontend dependencies.' }
+        } finally {
+            Pop-Location
+        }
     }
     if (!$Dev -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'dist/index.html'))) {
         Push-Location $PSScriptRoot
