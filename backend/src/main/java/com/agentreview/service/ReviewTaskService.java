@@ -62,6 +62,8 @@ public class ReviewTaskService {
     private final SubmissionService submissionService;
     private final SysConfigService sysConfigService;
     private final ObjectMapper objectMapper;
+    private final com.agentreview.task.ReviewTaskExecutor taskExecutor;
+    private final com.agentreview.config.TaskProperties taskProperties;
 
     public ReviewTaskService(ReviewTaskMapper taskMapper,
                              AgentExecutionMapper agentExecutionMapper,
@@ -70,7 +72,9 @@ public class ReviewTaskService {
                              ProjectService projectService,
                              SubmissionService submissionService,
                              SysConfigService sysConfigService,
-                             ObjectMapper objectMapper) {
+                             ObjectMapper objectMapper,
+                             com.agentreview.task.ReviewTaskExecutor taskExecutor,
+                             com.agentreview.config.TaskProperties taskProperties) {
         this.taskMapper = taskMapper;
         this.agentExecutionMapper = agentExecutionMapper;
         this.taskLogMapper = taskLogMapper;
@@ -79,6 +83,8 @@ public class ReviewTaskService {
         this.submissionService = submissionService;
         this.sysConfigService = sysConfigService;
         this.objectMapper = objectMapper;
+        this.taskExecutor = taskExecutor;
+        this.taskProperties = taskProperties;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -126,6 +132,11 @@ public class ReviewTaskService {
 
         writeLog(task.getId(), "DISPATCH", "INFO", null,
                 "任务已创建，模式=" + reviewMode + "，启用 Agent=" + String.join(",", agents));
+
+        // 异步提交执行，立即返回 taskId（NFR-02）；测试中关闭以获得确定性
+        if (taskProperties.autoSubmit()) {
+            taskExecutor.submit(task.getId());
+        }
 
         return new CreateTaskVO(task.getId(), task.getStatus(), reviewMode, agents, task.getCreatedAt());
     }

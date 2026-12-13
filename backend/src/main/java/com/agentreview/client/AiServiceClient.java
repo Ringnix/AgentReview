@@ -1,0 +1,90 @@
+package com.agentreview.client;
+
+import com.agentreview.common.BizException;
+import com.agentreview.common.ErrorCode;
+import com.agentreview.config.AiServiceProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * AI 服务客户端。
+ *
+ * <p>使用 Spring 内置的 RestClient，不手写 HTTP 客户端。
+ * 共享密钥来自环境变量，不打印到日志。
+ */
+@Component
+public class AiServiceClient {
+
+    private static final Logger log = LoggerFactory.getLogger(AiServiceClient.class);
+    private static final String SECRET_HEADER = "X-Shared-Secret";
+
+    private final RestClient restClient;
+    private final AiServiceProperties properties;
+
+    public AiServiceClient(AiServiceProperties properties) {
+        this.properties = properties;
+        this.restClient = RestClient.builder()
+                .baseUrl(properties.baseUrl())
+                .defaultHeader(SECRET_HEADER, properties.sharedSecret())
+                .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .build();
+    }
+
+    public AiDtos.AiSubmitResponse submit(AiDtos.AiSubmitRequest request) {
+        try {
+            AiDtos.AiSubmitResponse response = restClient.post()
+                    .uri("/internal/reviews")
+                    .body(request)
+                    .retrieve()
+                    .body(AiDtos.AiSubmitResponse.class);
+            if (response == null) {
+                throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI 服务返回空响应");
+            }
+            return response;
+        } catch (RestClientException e) {
+            log.error("提交 AI 评审失败 taskId={} reason={}", request.taskId(), e.getMessage());
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE,
+                    "AI 服务不可用：" + e.getMessage());
+        }
+    }
+
+    /** 查询任务状态；任务不存在时返回 null。 */
+    public AiDtos.AiTaskStatus getStatus(Long taskId) {
+        try {
+            return restClient.get()
+                    .uri("/internal/reviews/{taskId}", taskId)
+                    .retrieve()
+                    .body(AiDtos.AiTaskStatus.class);
+        } catch (RestClientException e) {
+            log.warn("查询 AI 任务状态失败 taskId={} reason={}", taskId, e.getMessage());
+            return null;
+        }
+    }
+
+    public void cancel(Long taskId) {
+        try {
+            restClient.post()
+                    .uri("/internal/reviews/{taskId}/cancel", taskId)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            log.warn("取消 AI 任务失败 taskId={} reason={}", taskId, e.getMessage());
+        }
+    }
+
+    public AiDtos.AiHealth health() {
+        try {
+            return restClient.get()
+                    .uri("/internal/health")
+                    .retrieve()
+                    .body(AiDtos.AiHealth.class);
+        } catch (RestClientException e) {
+            log.warn("AI 服务健康检查失败 reason={}", e.getMessage());
+            return null;
+        }
+    }
+}

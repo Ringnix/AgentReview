@@ -12,11 +12,11 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @Configuration
 public class AsyncConfig {
 
-    /** 评审任务执行器 Bean 名称。 */
-    public static final String TASK_EXECUTOR = "reviewTaskExecutor";
+    /** 评审任务线程池 Bean 名称。注意不能与 ReviewTaskExecutor 组件的默认 bean 名冲突。 */
+    public static final String TASK_POOL = "reviewTaskPool";
 
-    @Bean(name = TASK_EXECUTOR)
-    public Executor reviewTaskExecutor() {
+    @Bean(name = TASK_POOL)
+    public Executor reviewTaskPool() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(4);
         executor.setMaxPoolSize(8);

@@ -1,5 +1,8 @@
 package com.agentreview.common;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * 统一响应体。
  *
@@ -8,6 +11,7 @@ package com.agentreview.common;
  * @param data    业务数据
  * @param traceId 链路标识，仅失败时返回
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record Result<T>(int code, String message, T data, String traceId) {
 
     public static <T> Result<T> ok(T data) {
@@ -26,6 +30,8 @@ public record Result<T>(int code, String message, T data, String traceId) {
         return fail(errorCode, null, traceId);
     }
 
+    /** 内部判断用，不序列化到响应体（接口契约只含 code/message/data/traceId）。 */
+    @JsonIgnore
     public boolean isSuccess() {
         return code == ErrorCode.SUCCESS.getCode();
     }

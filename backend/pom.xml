@@ -28,6 +28,10 @@
         <spring-retry.version>2.0.11</spring-retry.version>
         <commonmark.version>0.24.0</commonmark.version>
         <bucket4j.version>8.10.1</bucket4j.version>
+        <!-- PMD 必须 >= 7.30.0：7.0.0-7.29.0 存在 GHSA-p8c4-pmh9-36vf 正则栈溢出漏洞 -->
+        <pmd.version>7.30.0</pmd.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
+        <saxon.version>12.5</saxon.version>
     </properties>
 
     <dependencies>
@@ -115,6 +119,29 @@
             <groupId>org.springframework.retry</groupId>
             <artifactId>spring-retry</artifactId>
             <version>${spring-retry.version}</version>
+        </dependency>
+
+        <!-- 规则模式：成熟静态分析引擎，不手写规则集（U-03 禁止重复造轮子） -->
+        <dependency>
+            <groupId>net.sourceforge.pmd</groupId>
+            <artifactId>pmd-java</artifactId>
+            <version>${pmd.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>${checkstyle.version}</version>
+        </dependency>
+        <!--
+          Saxon 版本约束（实测踩坑）：
+          - PMD 7.30.0 的 XPath 规则需要 net.sf.saxon.sxpath.XPathStaticContext，仅 Saxon <= 12.x 提供
+          - Checkstyle 14.5.0 的 XPath 模块需要 net.sf.saxon.om.GNode，仅 Saxon 13.x 提供
+          两者无交集，故采用 Saxon 12.5（满足 PMD）+ 去除 XPath 模块的 Checkstyle 配置（不触发 Saxon 加载）。
+        -->
+        <dependency>
+            <groupId>net.sf.saxon</groupId>
+            <artifactId>Saxon-HE</artifactId>
+            <version>${saxon.version}</version>
         </dependency>
 
         <!-- API 文档（自动生成，不手写） -->

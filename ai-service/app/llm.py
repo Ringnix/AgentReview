@@ -1,0 +1,122 @@
+"""模型适配层。
+
+统一接口封装，替换模型不影响业务代码。
+模型调用使用成熟库 openai SDK（GLM 为 OpenAI 兼容接口），不手写 HTTP 客户端。
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Protocol
+
+from loguru import logger
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+
+from app.config import Settings
+
+
+class LlmError(Exception):
+    """模型调用异常。"""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class LlmClient(Protocol):
+    def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
+        """返回 (内容, prompt_tokens, completion_tokens)。"""
+        ...
+
+
+class GlmClient:
+    """智谱 GLM 实现。"""
+
+    def __init__(self, settings: Settings):
+        from openai import OpenAI
+
+        self._settings = settings
+        self._client = OpenAI(
+            api_key=settings.glm_api_key,
+            base_url=settings.glm_base_url,
+            timeout=settings.agent_timeout_seconds,
+        )
+
+    @retry(
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(multiplier=1, min=1, max=4),
+        retry=retry_if_exception_type(LlmError),
+        reraise=True,
+    )
+    def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
+        try:
+            response = self._client.chat.completions.create(
+                model=self._settings.glm_model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=self._settings.temperature,
+                max_tokens=self._settings.max_tokens,
+                # 实测 E-01：该参数可消除 Markdown 围栏；仍保留 Java 侧围栏剥离兜底
+                response_format={"type": "json_object"},
+            )
+        except Exception as exc:  # noqa: BLE001 - 统一映射为可分类错误
+            raise _map_error(exc) from exc
+
+        content = response.choices[0].message.content if response.choices else None
+        usage = getattr(response, "usage", None)
+        prompt_tokens = getattr(usage, "prompt_tokens", None) if usage else None
+        completion_tokens = getattr(usage, "completion_tokens", None) if usage else None
+        return content or "", prompt_tokens, completion_tokens
+
+
+def _map_error(exc: Exception) -> LlmError:
+    """把 SDK 异常映射为可分类错误码。"""
+    name = type(exc).__name__
+    text = str(exc).lower()
+
+    if "authentication" in name.lower() or "401" in text or "403" in text:
+        return LlmError("LLM_AUTH_ERROR", "模型鉴权失败")
+    if "ratelimit" in name.lower() or "429" in text:
+        return LlmError("LLM_RATE_LIMIT", "模型限流")
+    if "timeout" in name.lower() or "timed out" in text:
+        return LlmError("LLM_NETWORK_ERROR", "模型请求超时")
+    if "connection" in name.lower() or "connect" in text:
+        return LlmError("LLM_NETWORK_ERROR", "模型连接失败")
+    if "internalserver" in name.lower() or "500" in text or "502" in text or "503" in text:
+        return LlmError("LLM_SERVER_ERROR", "模型服务端错误")
+    return LlmError("LLM_UNKNOWN_ERROR", f"模型调用失败：{name}")
+
+
+class MockLlmClient:
+    """测试用 Mock，不调用网络。"""
+
+    def __init__(self, payload: dict | None = None):
+        self._payload = payload or {
+            "issues": [
+                {
+                    "file_path": "Mock.java",
+                    "start_line": 1,
+                    "end_line": 1,
+                    "category": "BUG",
+                    "severity": "MEDIUM",
+                    "title": "Mock issue",
+                    "description": "Mock description",
+                    "evidence": "Mock evidence",
+                    "suggestion": "Mock suggestion",
+                    "confidence": 0.7,
+                }
+            ]
+        }
+
+    def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
+        logger.debug("Mock 模型调用")
+        return json.dumps(self._payload, ensure_ascii=False), 10, 20
+
+
+def build_client(settings: Settings, use_mock: bool = False) -> LlmClient:
+    if use_mock or not settings.ai_mode_available:
+        return MockLlmClient()
+    return GlmClient(settings)

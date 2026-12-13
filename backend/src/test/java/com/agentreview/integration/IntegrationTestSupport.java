@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -17,9 +18,11 @@ import org.springframework.test.web.servlet.MvcResult;
  * 集成测试基类。
  *
  * <p>约定：造数只做 INSERT，不执行 DELETE/UPDATE/TRUNCATE；用户名带随机后缀保证唯一。
+ * 关闭任务自动提交，由测试显式调用执行器以获得确定性。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestPropertySource(properties = "app.task.auto-submit=false")
 abstract class IntegrationTestSupport {
 
     @Autowired
@@ -27,6 +30,9 @@ abstract class IntegrationTestSupport {
 
     @Autowired
     protected ObjectMapper objectMapper;
+
+    @Autowired
+    protected com.agentreview.task.ReviewTaskExecutor taskExecutor;
 
     protected String uniqueUsername() {
         return "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);

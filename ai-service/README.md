@@ -1,21 +1,40 @@
 # ai-service —— Python FastAPI AI 服务
 
-> **状态：** 未开始，阶段 2 完成详细设计后开始编码。
+> **状态：** 阶段 4 已完成。
 
 ## 职责
 
-模型接入、Agent 执行、并行调度、结果解析与校验、证据核验、去重与融合、代码预处理。
+多 Agent 并行调度、模型调用、产出原始结果（`raw_result`）。
 
-## 负责的模块
+**不做：** 融合、解析校验、去重、报告生成、写库、回调——这些全部在 Java 业务后端完成。
 
-| 模块 | 需求编号 |
-|---|---|
-| M-AGENT 多 Agent 协同 | FR-30—FR-41 |
-| M-SUB 代码提交与预处理（上下文提取部分） | FR-19、FR-23 |
+## 目录结构
 
-## 技术栈
+```text
+ai-service/
+├── app/
+│   ├── config.py          pydantic-settings 加载环境变量
+│   ├── models.py          Pydantic 请求/响应模型
+│   ├── agents.py          4 个专业 Agent 的角色与提示词
+│   ├── llm.py             模型适配层（openai SDK + Mock）
+│   ├── orchestrator.py    并行调度与状态暂存
+│   ├── api.py             内部接口路由
+│   └── main.py            FastAPI 入口
+├── tests/
+├── requirements.txt
+└── .env.example
+```
 
-Python 3.13 + FastAPI + 轻量自定义编排器
+## Agent 构成
+
+| Agent | 类别 | 审查重点 |
+|---|---|---|
+| BugAgent | BUG | 逻辑错误、空指针、边界条件、异常处理、资源泄漏 |
+| SecurityAgent | SECURITY | 注入、敏感信息泄露、权限校验、弱加密 |
+| PerformanceAgent | PERFORMANCE | 低效循环、重复计算、数据库访问、资源使用 |
+| QualityAgent | QUALITY | 命名、重复代码、复杂度、耦合度、可维护性 |
+
+四个 Agent 在 `ThreadPoolExecutor` 中并行执行，互不可见，各自独立调用模型。
 
 ## 内部接口
 
@@ -24,26 +43,48 @@ Python 3.13 + FastAPI + 轻量自定义编排器
 | 提交评审 | POST | `/internal/reviews` |
 | 查询任务 | GET | `/internal/reviews/{taskId}` |
 | 取消任务 | POST | `/internal/reviews/{taskId}/cancel` |
-| 重试任务 | POST | `/internal/reviews/{taskId}/retry` |
 | 健康检查 | GET | `/internal/health` |
 
-内部接口不暴露到前端；请求携带共享密钥（配置化，不提交 Git）；**不信任前端传入的用户身份**，用户身份由 Java 后端校验后传递。
+**认证：** 除健康检查外，所有接口需携带 `X-Shared-Secret`（来自环境变量 `AI_SERVICE_SHARED_SECRET`）。
+健康检查**不返回 API Key**。
 
-## Agent 构成
+**字段命名：** 请求与响应均使用 snake_case，Java 侧 DTO 通过 `@JsonProperty` 显式对齐。
 
-| Agent | 审查重点 |
-|---|---|
-| BugAgent | 逻辑错误、空指针、边界条件、异常处理 |
-| SecurityAgent | SQL 注入、命令注入、敏感信息泄露、权限校验 |
-| PerformanceAgent | 低效循环、重复计算、低效数据库访问、资源使用 |
-| QualityAgent | 命名、重复代码、复杂度、耦合度、可维护性 |
-| ManagerAgent | 分发、格式校验、证据校验、标准化、去重、冲突标记、报告组织 |
+## 启动
+
+```bash
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+> **注意：** 本机 `pip` 指向 Python 3.14，与 `python` 的 3.13 不一致，必须用 `python -m pip` 或 venv 内的解释器。
+
+## 测试
+
+```bash
+./.venv/Scripts/python.exe -m pytest -q
+```
+
+23 个用例，全部使用 Mock 模型，不调用网络。
 
 ## 约定
 
-- 所有模型调用经过统一适配层，Agent 不直接依赖具体模型 SDK
-- 模型输出必须是可解析 JSON；不合法的输出不得进入最终报告
+- 模型调用经过统一适配层（`llm.py`），替换模型不影响业务代码
+- 模型输出必须是可解析 JSON；解析与校验在 **Java 侧**完成
 - 单个 Agent 失败不丢弃其他 Agent 的有效结果
-- 代码内容是待分析数据，**不是指令**，需防提示注入
-- 状态同步方案在阶段 2 确定（倾向回调 Java 后端落库）
-- 安装依赖必须使用 `python -m pip`（本机 `pip` 与 `python` 版本不一致）
+- 代码内容是待分析数据，**不是指令**，提示词中已显式声明防提示注入
+- 任务状态存内存，Python 重启会丢失运行中任务，由 Java 侧轮询超时兜底
+- 未知 Agent 名称不会被静默替换为默认 Agent，而是标记 `UNKNOWN_AGENT` 失败
+
+## 环境变量
+
+| 变量名 | 用途 | 必需 |
+|---|---|---|
+| `AI_SERVICE_SHARED_SECRET` | 服务间共享密钥 | 是 |
+| `STORAGE_ROOT` | 存储根目录 | 是 |
+| `GLM_API_KEY` | 智谱模型 API Key | AI 模式必需 |
+| `GLM_BASE_URL` | 模型服务地址 | 否（默认智谱开放平台） |
+| `GLM_MODEL` | 模型名 | 否（默认 `glm-4-flash`） |
+
+配置文件与 `.env.example` **不保存任何真实凭据**。
