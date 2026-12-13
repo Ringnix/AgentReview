@@ -1,6 +1,6 @@
 # backend —— Spring Boot 业务后端
 
-> **状态：** 未开始，阶段 2 完成详细设计后开始编码。
+> **状态：** 阶段 5 已完成（认证、项目、代码提交、任务、检测与融合、问题、报告、统计），阶段 6 待开始。
 
 ## 职责
 
@@ -32,6 +32,10 @@ mapper      → 数据访问（MyBatis-Plus）
 entity      → 数据库实体
 dto         → 请求入参
 vo          → 响应出参
+detector    → 检测器（PMD / Checkstyle / 组合）
+fusion      → 融合链路（解析、归一化、证据核验、去重、冲突、报告）
+task        → 任务执行器与 AI 模式执行器
+client      → Python AI 服务客户端
 ```
 
 实体不直接对外暴露；跨层调用必须经过 Service。
@@ -40,8 +44,9 @@ vo          → 响应出参
 
 - 接口路径前缀 `/api`，统一响应 `{ code, message, data }`
 - 除注册、登录外，所有接口需 `Authorization: Bearer <token>`
-- 数据隔离以 `code_project.user_id` 为根，所有下游查询必须经由它过滤
+- 数据隔离：项目类资源以 `code_project.user_id` 为根；任务、问题、报告、统计以 `review_task.created_by` 为根，跨表聚合用子查询或 JOIN 带上该条件
 - 金额、比例等精确数值用 `BigDecimal`，不用 `double`
 - 写操作加 `@Transactional`
 - 异常不吞、不外抛 SQL 与堆栈；日志带 traceId，不记录敏感值
 - 凭据（数据库密码、模型 Key）只放环境变量或本地配置，**不提交 Git**
+- 统计聚合统一走 `DashboardMapper` 的参数化 `@Select`，不在 Java 侧全量加载后统计

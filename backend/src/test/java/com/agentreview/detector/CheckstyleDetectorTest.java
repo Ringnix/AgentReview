@@ -63,6 +63,20 @@ class CheckstyleDetectorTest {
     }
 
     @Test
+    @DisplayName("检查类名转成可读名称")
+    void shouldShortenCheckName() {
+        assertThat(CheckstyleDetector.shortCheckName(
+                "com.puppycrawl.tools.checkstyle.checks.coding.PackageDeclarationCheck"))
+                .isEqualTo("PackageDeclaration");
+        assertThat(CheckstyleDetector.shortCheckName(
+                "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck"))
+                .isEqualTo("Indentation");
+        assertThat(CheckstyleDetector.shortCheckName("CustomRule")).isEqualTo("CustomRule");
+        assertThat(CheckstyleDetector.shortCheckName("Check")).isEqualTo("Check");
+        assertThat(CheckstyleDetector.shortCheckName(null)).isEqualTo("Checkstyle");
+    }
+
+    @Test
     @DisplayName("严重程度映射正确")
     void shouldMapSeverity() {
         assertThat(CheckstyleDetector.mapSeverity(SeverityLevel.ERROR)).isEqualTo("HIGH");

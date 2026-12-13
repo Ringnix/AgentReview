@@ -529,7 +529,16 @@
 }
 ```
 
-**`ruleId`：** 规则模式下为 PMD/Checkstyle 的规则名（如 `NullAssignment`、`EmptyCatchBlock`），AI 模式为 `null`。
+**`ruleId`：** 规则模式下为 PMD 规则名（如 `NullAssignment`）或 Checkstyle 检查类全限定名（如 `com.puppycrawl.tools.checkstyle.checks.coding.PackageDeclarationCheck`），AI 模式为 `null`。
+
+**筛选与排序约定：**
+
+| 项 | 约定 |
+|---|---|
+| 大小写 | 筛选值不区分大小写，服务端转大写后校验 |
+| 非法取值 | `severity`、`category`、`status` 取值非法时返回 `40001` |
+| `filePath` | 包含匹配，传 `OrderService` 可命中 `src/main/java/OrderService.java` |
+| 排序 | 按严重程度从高到低（CRITICAL → INFO），同级按 `issueId` 升序，保证分页稳定 |
 
 #### GET /api/issues/{issueId}
 
@@ -575,6 +584,33 @@
 
 ### 3.7 报告
 
+#### GET /api/reports
+
+历史报告查询（FR-62、FR-65）。
+
+**查询参数：** `current`、`pageSize`、`projectId`、`taskId`、`from`、`to`
+
+- `from` / `to` 为 `yyyy-MM-dd`，按报告生成日期过滤，含端点当天；
+- 只返回当前用户创建的报告。
+
+**响应 `data.records[]`：**
+
+```json
+{
+  "reportId": 12,
+  "taskId": 21,
+  "projectId": 5,
+  "projectName": "订单服务",
+  "reviewMode": "AI",
+  "conclusion": "WARN",
+  "summary": "本次评审（AI 模式）覆盖 18 个 Java 文件……",
+  "issueCount": 14,
+  "generatedAt": "2026-12-13T16:45:19+08:00"
+}
+```
+
+**错误：** `40001`（`from` 晚于 `to`）
+
 #### GET /api/reports/{taskId}
 
 **响应 `data`：**
@@ -616,7 +652,9 @@
 | `md` | `text/markdown; charset=utf-8` | `review-report-{taskId}.md` |
 | `pdf` | `application/pdf` | `review-report-{taskId}.pdf` |
 
-**错误：** `40301` `40405` `40001`（format 非法）；`pdf` 未实现时返回 `50001` 并说明
+**错误：** `40301` `40405` `40001`（format 非法）
+
+> **PDF 导出现状（阶段 5）：** `format=pdf` 返回 `50001` 并提示"PDF 导出尚未实现，请使用 format=md"。原因：PDF 需中文字体，字体可用性依赖部署环境，留待后续阶段处理。Markdown 导出已实现并通过测试。
 
 ### 3.8 统计
 
@@ -629,6 +667,13 @@
 | GET | `/api/dashboard/trends` | 按日聚合的 `taskCount`、`issueCount`；参数 `days`（默认 30，≤ 365） |
 
 **约定：** 所有统计只统计当前用户的数据；`byMode` 用于对比两种模式的使用情况。
+
+| 项 | 约定 |
+|---|---|
+| 维度键 | `byMode` 固定含 `RULE`、`AI`；`bySeverity`、`byCategory`、`byStatus` 固定含全部取值，无数据时为 `0` |
+| `trends` | `days` 默认 30，取值 1—365，越界返回 `40001`；返回按日升序的连续日期，无数据的日期补 `0` |
+| `agents` | `successRate` 保留两位小数；`avgDurationMs` 仅统计有耗时的执行记录，无数据时为 `null`；`issueCount` 按来源分别计数，多来源问题会被多个 Agent 各计一次 |
+| `recentTasks` | 最多 5 条，按创建时间倒序 |
 
 ### 3.9 管理端
 

@@ -122,7 +122,7 @@ public class CheckstyleDetector implements Detector {
                         c.line,
                         category,
                         mapSeverity(c.severity),
-                        c.sourceName,
+                        shortCheckName(c.sourceName) + "：" + c.message,
                         c.message,
                         ctx.line(c.line),
                         null,
@@ -136,6 +136,23 @@ public class CheckstyleDetector implements Detector {
         }
 
         return issues;
+    }
+
+    /**
+     * 把 Checkstyle 的全限定检查类名转成可读名称。
+     *
+     * <p>例：{@code com.puppycrawl.tools.checkstyle.checks.coding.PackageDeclarationCheck}
+     * → {@code PackageDeclaration}。{@code ruleId} 仍保留全限定名以便追溯。
+     */
+    static String shortCheckName(String sourceName) {
+        if (sourceName == null || sourceName.isBlank()) {
+            return "Checkstyle";
+        }
+        int index = sourceName.lastIndexOf('.');
+        String simple = index >= 0 ? sourceName.substring(index + 1) : sourceName;
+        return simple.endsWith("Check") && simple.length() > "Check".length()
+                ? simple.substring(0, simple.length() - "Check".length())
+                : simple;
     }
 
     static String mapSeverity(SeverityLevel level) {

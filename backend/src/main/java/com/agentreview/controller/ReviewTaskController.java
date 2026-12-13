@@ -3,13 +3,16 @@ package com.agentreview.controller;
 import com.agentreview.common.PageResult;
 import com.agentreview.common.Result;
 import com.agentreview.dto.CreateTaskRequest;
+import com.agentreview.dto.IssueQuery;
 import com.agentreview.dto.PageQuery;
 import com.agentreview.dto.TaskQuery;
 import com.agentreview.security.CurrentUser;
 import com.agentreview.security.LoginUser;
+import com.agentreview.service.IssueService;
 import com.agentreview.service.ReviewTaskService;
 import com.agentreview.vo.AgentStatusVO;
 import com.agentreview.vo.CreateTaskVO;
+import com.agentreview.vo.IssueVO;
 import com.agentreview.vo.TaskDetailVO;
 import com.agentreview.vo.TaskLogVO;
 import com.agentreview.vo.TaskProgressVO;
@@ -31,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReviewTaskController {
 
     private final ReviewTaskService reviewTaskService;
+    private final IssueService issueService;
 
-    public ReviewTaskController(ReviewTaskService reviewTaskService) {
+    public ReviewTaskController(ReviewTaskService reviewTaskService, IssueService issueService) {
         this.reviewTaskService = reviewTaskService;
+        this.issueService = issueService;
     }
 
     @PostMapping
@@ -71,5 +76,12 @@ public class ReviewTaskController {
                                               @PathVariable Long taskId,
                                               @Valid PageQuery query) {
         return Result.ok(reviewTaskService.logs(loginUser.userId(), taskId, query));
+    }
+
+    @GetMapping("/{taskId}/issues")
+    public Result<PageResult<IssueVO>> issues(@CurrentUser LoginUser loginUser,
+                                              @PathVariable Long taskId,
+                                              @Valid IssueQuery query) {
+        return Result.ok(issueService.list(loginUser.userId(), taskId, query));
     }
 }

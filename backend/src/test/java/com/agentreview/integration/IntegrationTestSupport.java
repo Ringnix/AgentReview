@@ -81,4 +81,62 @@ abstract class IntegrationTestSupport {
     protected int codeOf(MvcResult result) throws Exception {
         return objectMapper.readTree(result.getResponse().getContentAsString()).path("code").asInt();
     }
+
+    /** 含明显问题的样例代码：空 catch 块，规则模式必然产出问题。 */
+    protected static final String SAMPLE_BAD_CODE = """
+            public class OrderService {
+                public int calc(int a, int b) {
+                    try {
+                        return a / b;
+                    } catch (Exception e) {
+                    }
+                    return 0;
+                }
+            }
+            """;
+
+    protected Long newProject(String token, String name) throws Exception {
+        String body = objectMapper.writeValueAsString(java.util.Map.of("name", name));
+        MvcResult result = mockMvc.perform(post("/api/projects")
+                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .status().isOk())
+                .andReturn();
+        return dataOf(result).path("id").asLong();
+    }
+
+    protected Long newSnippetSubmission(String token, Long projectId, String fileName, String code)
+            throws Exception {
+        String body = objectMapper.writeValueAsString(java.util.Map.of(
+                "projectId", projectId, "fileName", fileName, "code", code));
+        MvcResult result = mockMvc.perform(post("/api/submissions/snippet")
+                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .status().isOk())
+                .andReturn();
+        return dataOf(result).path("submissionId").asLong();
+    }
+
+    protected Long newRuleTask(String token, Long projectId, Long submissionId) throws Exception {
+        String body = objectMapper.writeValueAsString(java.util.Map.of(
+                "projectId", projectId, "submissionId", submissionId, "reviewMode", "RULE"));
+        MvcResult result = mockMvc.perform(post("/api/review-tasks")
+                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .status().isOk())
+                .andReturn();
+        return dataOf(result).path("taskId").asLong();
+    }
+
+    /** 建项目、提交代码、创建规则模式任务并同步执行，返回已完成的任务 ID。 */
+    protected Long runRuleTask(String token, String projectName, String code) throws Exception {
+        Long projectId = newProject(token, projectName);
+        Long submissionId = newSnippetSubmission(token, projectId, "OrderService.java", code);
+        Long taskId = newRuleTask(token, projectId, submissionId);
+        taskExecutor.execute(taskId);
+        return taskId;
+    }
 }
