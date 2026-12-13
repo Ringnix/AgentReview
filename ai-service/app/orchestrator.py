@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock
@@ -14,7 +15,7 @@ from loguru import logger
 
 from app.agents import AGENT_ORDER, AGENTS, USER_PROMPT_TEMPLATE, get_role
 from app.config import Settings
-from app.llm import LlmClient, LlmError
+from app.llm import LlmClient, LlmError, read_issue_list
 from app.models import AgentResult, FileInput, ReviewRequest, TaskStatus
 
 
@@ -39,6 +40,11 @@ class TaskStore:
     def remove(self, task_id: int) -> None:
         with self._lock:
             self._tasks.pop(task_id, None)
+
+    def finish(self, status: TaskStatus) -> None:
+        with self._lock:
+            if status.task_id in self._tasks:
+                self._tasks[status.task_id] = status
 
     def update_agent(self, task_id: int, result: AgentResult) -> None:
         with self._lock:
@@ -87,7 +93,10 @@ class Orchestrator:
         self._client = client
         self._store = store
 
-    def run(self, request: ReviewRequest) -> None:
+    def prepare(self, request: ReviewRequest) -> None:
+        self._store.put(TaskStatus(task_id=request.task_id, stage="PENDING"))
+
+    def run(self, request: ReviewRequest, prepared: bool = False) -> None:
         started = time.monotonic()
         # 已知 Agent 按固定顺序，未知 Agent 保留并标记为失败，不静默替换
         known = [name for name in AGENT_ORDER if name in request.agents]
@@ -104,7 +113,9 @@ class Orchestrator:
                 for name in agents
             ],
         )
-        self._store.put(initial)
+        if not prepared:
+            self.prepare(request)
+        self._store.finish(initial)
 
         results: list[AgentResult] = []
         with ThreadPoolExecutor(max_workers=min(len(agents), 4)) as pool:
@@ -121,7 +132,7 @@ class Orchestrator:
         failed = [r for r in results if r.status == "FAILED"]
         stage = "FAILED" if len(failed) == len(results) and results else "DONE"
 
-        self._store.put(TaskStatus(
+        self._store.finish(TaskStatus(
             task_id=request.task_id,
             stage=stage,
             duration_ms=duration,
@@ -142,7 +153,7 @@ class Orchestrator:
             )
 
         started = time.monotonic()
-        raw_parts: list[str] = []
+        issues: list = []
         prompt_tokens = 0
         completion_tokens = 0
 
@@ -152,6 +163,8 @@ class Orchestrator:
                         max(file.line_count, 1),
                         self._settings.max_input_chars,
                         file.content):
+                    if self._store.get(request.task_id) is None:
+                        return AgentResult(agent_name=agent_name, status="SKIPPED")
                     user_prompt = USER_PROMPT_TEMPLATE.format(
                         agent_scope=role.scope,
                         agent_category=role.category,
@@ -162,22 +175,13 @@ class Orchestrator:
                         numbered_code=build_numbered_code(file.content, start, end),
                     )
                     content, pt, ct = self._client.chat(role.system_prompt, user_prompt)
-                    raw_parts.append(content)
+                    if not content.strip():
+                        raise LlmError("PARSE_EMPTY", "模型返回空内容")
+                    issues.extend(read_issue_list(content))
                     prompt_tokens += pt or 0
                     completion_tokens += ct or 0
 
             duration = int((time.monotonic() - started) * 1000)
-            raw = "\n".join(raw_parts)
-            if not raw.strip():
-                return AgentResult(
-                    agent_name=agent_name,
-                    status="FAILED",
-                    attempt_count=1,
-                    duration_ms=duration,
-                    error_code="PARSE_EMPTY",
-                    error_message="模型返回空内容",
-                )
-
             return AgentResult(
                 agent_name=agent_name,
                 status="SUCCESS",
@@ -185,7 +189,7 @@ class Orchestrator:
                 duration_ms=duration,
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
-                raw_result=raw,
+                raw_result=json.dumps({"issues": issues}, ensure_ascii=False),
             )
         except LlmError as exc:
             duration = int((time.monotonic() - started) * 1000)

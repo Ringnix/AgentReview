@@ -484,6 +484,7 @@
 ```
 
 `agentNames` 为空表示重试整个任务。**重试沿用原 `reviewMode`，不可更改。**
+传入名称时仅接受原任务中处于 `FAILED` 的 Agent。重试沿用原任务 ID 和代码提交，已有成功结果会参与重新融合。旧的规则任务若没有保存检测器原始结果，会重新计算该结果。取消与重试成功均返回统一成功响应，前端可继续轮询原任务详情。
 
 **可取消状态：** `PENDING`、`PREPROCESSING`、`REVIEWING`。其他状态返回 `42201`。
 
@@ -816,11 +817,9 @@
 
 **响应：** `{ "accepted": true }`
 
-#### POST /internal/reviews/{taskId}/retry
+运行中的任务取消后，Python 停止处理后续分块，并丢弃已取消的执行结果。Java 取走最终结果后也调用此接口释放服务端暂存。
 
-**请求：** `{ "agentNames": ["SecurityAgent"] }`
-
-**响应：** `{ "accepted": true }`
+重试由 Java 发起。Java 使用新的内部执行 ID 调用 `POST /internal/reviews`，原对外任务 ID 保持一致。
 
 #### GET /internal/health
 

@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-task-run-version
+      author: agentreview
+      changes:
+        - addColumn:
+            tableName: review_task
+            columns:
+              - column:
+                  name: run_version
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false

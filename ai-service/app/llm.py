@@ -7,10 +7,11 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Protocol
 
 from loguru import logger
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from app.config import Settings
 
@@ -22,6 +23,52 @@ class LlmError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+# 可重试错误（详细设计 §9.3）：网络超时、连接失败、HTTP 5xx、HTTP 429、
+# 空内容、JSON 解析失败。鉴权错误（401/403）与未知错误不重试。
+RETRYABLE_CODES = frozenset({
+    "LLM_NETWORK_ERROR",
+    "LLM_RATE_LIMIT",
+    "LLM_SERVER_ERROR",
+    "PARSE_ERROR",
+    "PARSE_EMPTY",
+})
+
+
+def should_retry(exc: BaseException) -> bool:
+    """仅对可重试错误重试，避免对鉴权失败等问题做无意义重试。"""
+    return isinstance(exc, LlmError) and exc.code in RETRYABLE_CODES
+
+
+_FENCE_PATTERN = re.compile(r"^\s*```(?:json|JSON)?\s*\n(.*?)\n\s*```\s*$", re.DOTALL)
+
+
+def is_valid_json(content: str) -> bool:
+    """校验模型输出是否为合法 JSON，容忍 Markdown 围栏（实测 E-01）。"""
+    text = content.strip()
+    match = _FENCE_PATTERN.match(text)
+    if match:
+        text = match.group(1)
+    try:
+        json.loads(text)
+        return True
+    except (json.JSONDecodeError, ValueError):
+        return False
+
+
+def read_issue_list(content: str) -> list:
+    """读取单次模型输出，保留每条原始问题供 Java 校验。"""
+    text = content.strip()
+    match = _FENCE_PATTERN.fullmatch(text)
+    value = json.loads(match.group(1) if match else text)
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("issues", "results", "findings", "problems"):
+            if isinstance(value.get(key), list):
+                return value[key]
+    raise LlmError("INVALID_SCHEMA", "模型输出缺少问题列表")
 
 
 class LlmClient(Protocol):
@@ -41,12 +88,13 @@ class GlmClient:
             api_key=settings.glm_api_key,
             base_url=settings.glm_base_url,
             timeout=settings.agent_timeout_seconds,
+            max_retries=0,
         )
 
     @retry(
         stop=stop_after_attempt(2),
         wait=wait_exponential(multiplier=1, min=1, max=4),
-        retry=retry_if_exception_type(LlmError),
+        retry=retry_if_exception(should_retry),
         reraise=True,
     )
     def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
@@ -62,6 +110,8 @@ class GlmClient:
                 # 实测 E-01：该参数可消除 Markdown 围栏；仍保留 Java 侧围栏剥离兜底
                 response_format={"type": "json_object"},
             )
+        except LlmError:
+            raise
         except Exception as exc:  # noqa: BLE001 - 统一映射为可分类错误
             raise _map_error(exc) from exc
 
@@ -69,7 +119,15 @@ class GlmClient:
         usage = getattr(response, "usage", None)
         prompt_tokens = getattr(usage, "prompt_tokens", None) if usage else None
         completion_tokens = getattr(usage, "completion_tokens", None) if usage else None
-        return content or "", prompt_tokens, completion_tokens
+
+        text = (content or "").strip()
+        if not text:
+            # 实测 E-04：空内容可重试，仍失败则由编排器标记 Agent 失败
+            raise LlmError("PARSE_EMPTY", "模型返回空内容")
+        if not is_valid_json(text):
+            # 非法 JSON 可重试；Java 侧仍保留解析兜底，但不再静默丢弃
+            raise LlmError("PARSE_ERROR", "模型输出不是合法 JSON")
+        return text, prompt_tokens, completion_tokens
 
 
 def _map_error(exc: Exception) -> LlmError:

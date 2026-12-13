@@ -189,7 +189,7 @@ class AiReviewRunnerTest {
     }
 
     @Test
-    @DisplayName("输出解析失败时不产出问题但 Agent 仍记为成功")
+    @DisplayName("输出解析失败时 Agent 标记失败")
     void shouldHandleUnparseableOutput() {
         when(aiServiceClient.getStatus(anyLong())).thenReturn(status("DONE",
                 success("BugAgent", "not json at all")));
@@ -198,7 +198,8 @@ class AiReviewRunnerTest {
                 runner.run(task(), contexts(), executions("BugAgent"), writer);
 
         assertThat(result.issues()).isEmpty();
-        assertThat(result.allFailed()).isFalse();
+        assertThat(result.allFailed()).isTrue();
+        assertThat(writer.finished).containsExactly(new RecordingWriter.Record("BugAgent", "FAILED", "PARSE_ERROR"));
     }
 
     @Test

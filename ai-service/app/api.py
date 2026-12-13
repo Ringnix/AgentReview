@@ -59,7 +59,8 @@ def submit(request: ReviewRequest,
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="服务未就绪")
 
-    background.add_task(_orchestrator.run, request)
+    _orchestrator.prepare(request)
+    background.add_task(_orchestrator.run, request, prepared=True)
     logger.info("已接受评审任务 taskId={} agents={} files={}",
                 request.task_id, request.agents, len(request.files))
     return SubmitResponse(accepted=True, task_id=request.task_id)
@@ -84,7 +85,7 @@ def get_status(task_id: int,
 @router.post("/reviews/{task_id}/cancel")
 def cancel(task_id: int,
            x_shared_secret: str | None = Header(default=None)) -> dict:
-    """取消任务。第一版仅从存储中移除，不中断运行中的 Agent。"""
+    """取消任务并停止后续分块，已发出的模型请求由自身超时控制。"""
     _verify(x_shared_secret)
     if _store is not None:
         _store.remove(task_id)

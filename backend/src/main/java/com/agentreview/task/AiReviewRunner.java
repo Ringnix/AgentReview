@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -28,6 +30,9 @@ import org.springframework.stereotype.Component;
  * Java 轮询进度与结果，再按 Agent 归属解析为 RawIssue。
  *
  * <p>融合仍在 Java 侧完成（详见详细设计 §8）。
+ *
+ * <p>异常约定：模型输出无法解析时该 Agent 记为 {@code FAILED(PARSE_ERROR)}，
+ * **不得**记为 SUCCESS——否则问题会被静默丢弃，报告看起来"干净"却不可信。
  */
 @Component
 public class AiReviewRunner {
@@ -57,10 +62,21 @@ public class AiReviewRunner {
      * @param task       任务
      * @param contexts   代码上下文
      * @param executions Agent 执行记录（用于回写状态）
-     * @param callbacks  状态回写回调
+     * @param writer     状态回写回调
      */
     public AiRunResult run(ReviewTask task, List<CodeContext> contexts,
                            List<AgentExecution> executions, AgentStatusWriter writer) {
+        return run(task, contexts, executions, writer, () -> false);
+    }
+
+    /**
+     * 提交并等待 AI 评审完成，支持取消。
+     *
+     * @param cancelled 轮询间隙检查任务是否已被取消；返回 true 时抛出 {@link TaskCancelledException}
+     */
+    public AiRunResult run(ReviewTask task, List<CodeContext> contexts,
+                           List<AgentExecution> executions, AgentStatusWriter writer,
+                           BooleanSupplier cancelled) {
         List<AiDtos.AiFileInput> files = contexts.stream()
                 .map(c -> new AiDtos.AiFileInput(c.fileId(), c.filePath(), c.content(), c.lineCount()))
                 .toList();
@@ -70,25 +86,17 @@ public class AiReviewRunner {
             writer.markRunning(execution);
         }
 
-        aiServiceClient.submit(new AiDtos.AiSubmitRequest(task.getId(), files, agentNames));
+        long runId = task.getRunVersion() == null || task.getRunVersion() == 0
+                ? task.getId() : ThreadLocalRandom.current().nextLong(Long.MIN_VALUE, 0);
+        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames));
 
-        long deadline = System.currentTimeMillis() + aiProperties.readTimeoutMs() * 40;
-        AiDtos.AiTaskStatus status = null;
-        while (System.currentTimeMillis() < deadline) {
-            status = aiServiceClient.getStatus(task.getId());
-            if (status == null) {
-                sleep(POLL_INTERVAL_MS);
-                continue;
-            }
-            if ("DONE".equals(status.stage()) || "FAILED".equals(status.stage())) {
-                break;
-            }
-            // 进度可见：把 Python 侧已完成的 Agent 状态同步回库
-            syncProgress(status, executions, writer);
-            sleep(POLL_INTERVAL_MS);
+        AiDtos.AiTaskStatus status;
+        try {
+            status = awaitResult(runId, task.getId(), executions, writer, cancelled);
+        } finally {
+            aiServiceClient.cancel(runId);
         }
-
-        if (status == null || (!"DONE".equals(status.stage()) && !"FAILED".equals(status.stage()))) {
+        if (status == null) {
             for (AgentExecution execution : executions) {
                 writer.markFinished(execution, "FAILED", null, null, null,
                         "TASK_TIMEOUT", "AI 任务超时", null);
@@ -110,40 +118,64 @@ public class AiReviewRunner {
                         "NO_RESULT", "AI 服务未返回该 Agent 结果", null);
                 continue;
             }
-            if ("SUCCESS".equals(result.status())) {
-                allFailed = false;
-                List<RawIssue> parsed = parseRaw(result, execution.getAgentName());
-                issues.addAll(parsed);
-                writer.markFinished(execution, "SUCCESS", result.durationMs(),
-                        result.promptTokens(), result.completionTokens(),
-                        null, null, result.rawResult());
-            } else {
+            if (!"SUCCESS".equals(result.status())) {
                 writer.markFinished(execution, "FAILED", result.durationMs(),
                         result.promptTokens(), result.completionTokens(),
                         result.errorCode(), result.errorMessage(), result.rawResult());
+                continue;
             }
+
+            IssueParser.ParseResult parsed = issueParser.parse(result.rawResult());
+            if (!parsed.success()) {
+                log.warn("Agent {} 输出解析失败：{}", execution.getAgentName(), parsed.errorCode());
+                writer.markFinished(execution, "FAILED", result.durationMs(),
+                        result.promptTokens(), result.completionTokens(),
+                        "PARSE_ERROR", "模型输出无法解析：" + parsed.errorCode(), result.rawResult());
+                continue;
+            }
+
+            List<RawIssue> agentIssues = new ArrayList<>();
+            for (JsonNode item : parsed.items()) {
+                RawIssue raw = issueParser.toRawIssue(item, execution.getAgentName(),
+                        DetectorFactory.categoryOf(execution.getAgentName()));
+                if (raw != null) {
+                    agentIssues.add(raw);
+                }
+            }
+            if (!parsed.items().isEmpty() && agentIssues.isEmpty()) {
+                writer.markFinished(execution, "FAILED", result.durationMs(),
+                        result.promptTokens(), result.completionTokens(),
+                        "INVALID_SCHEMA", "模型输出没有通过校验的问题条目", result.rawResult());
+                continue;
+            }
+            allFailed = false;
+            issues.addAll(agentIssues);
+            writer.markFinished(execution, "SUCCESS", result.durationMs(),
+                    result.promptTokens(), result.completionTokens(),
+                    null, null, result.rawResult());
         }
 
         return new AiRunResult(issues, allFailed);
     }
 
-    /** 解析 Agent 原始输出为 RawIssue。 */
-    List<RawIssue> parseRaw(AiDtos.AiAgentResult result, String agentName) {
-        List<RawIssue> issues = new ArrayList<>();
-        String category = DetectorFactory.categoryOf(agentName);
-
-        IssueParser.ParseResult parsed = issueParser.parse(result.rawResult());
-        if (!parsed.success()) {
-            log.warn("Agent {} 输出解析失败：{}", agentName, parsed.errorCode());
-            return issues;
-        }
-        for (JsonNode item : parsed.items()) {
-            RawIssue raw = issueParser.toRawIssue(item, agentName, category);
-            if (raw != null) {
-                issues.add(raw);
+    private AiDtos.AiTaskStatus awaitResult(long runId, Long taskId, List<AgentExecution> executions,
+                                           AgentStatusWriter writer, BooleanSupplier cancelled) {
+        long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(aiProperties.readTimeoutMs() * 40);
+        while (System.nanoTime() < deadline) {
+            if (cancelled.getAsBoolean()) {
+                throw new TaskCancelledException(taskId);
             }
+            AiDtos.AiTaskStatus status = aiServiceClient.getStatus(runId);
+            if (status != null) {
+                if ("DONE".equals(status.stage()) || "FAILED".equals(status.stage())) {
+                    return status;
+                }
+                syncProgress(status, executions, writer);
+            }
+            sleep(POLL_INTERVAL_MS);
         }
-        return issues;
+        return null;
     }
 
     private void syncProgress(AiDtos.AiTaskStatus status, List<AgentExecution> executions,
@@ -155,12 +187,32 @@ public class AiReviewRunner {
         status.agents().forEach(a -> byAgent.put(a.agentName(), a));
         for (AgentExecution execution : executions) {
             AiDtos.AiAgentResult result = byAgent.get(execution.getAgentName());
-            if (result != null && "SUCCESS".equals(result.status())) {
-                writer.markFinished(execution, "SUCCESS", result.durationMs(),
+            if (result != null && "FAILED".equals(result.status())) {
+                writer.markFinished(execution, "FAILED", result.durationMs(),
                         result.promptTokens(), result.completionTokens(),
-                        null, null, result.rawResult());
+                        result.errorCode(), result.errorMessage(), result.rawResult());
+            } else if (result != null && "SUCCESS".equals(result.status())) {
+                IssueParser.ParseResult parsed = issueParser.parse(result.rawResult());
+                String name = execution.getAgentName();
+                if (parsed.success() && (parsed.items().isEmpty() || parsed.items().stream()
+                        .anyMatch(item -> issueParser.toRawIssue(item, name, DetectorFactory.categoryOf(name)) != null))) {
+                    writer.markFinished(execution, "SUCCESS", result.durationMs(),
+                            result.promptTokens(), result.completionTokens(), null, null, result.rawResult());
+                }
             }
         }
+    }
+
+    List<RawIssue> parsePreviousIssues(AgentExecution execution) {
+        IssueParser.ParseResult parsed = issueParser.parse(execution.getRawResult());
+        if (!parsed.success()) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE, "历史 Agent 输出无法读取，请重试整个任务");
+        }
+        String name = execution.getAgentName();
+        return parsed.items().stream()
+                .map(item -> issueParser.toRawIssue(item, name, DetectorFactory.categoryOf(name)))
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 
     private void sleep(long millis) {

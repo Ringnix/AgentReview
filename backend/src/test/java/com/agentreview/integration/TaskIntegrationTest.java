@@ -6,11 +6,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.agentreview.entity.AgentExecution;
+import com.agentreview.mapper.AgentExecutionMapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -18,6 +22,76 @@ import org.springframework.test.web.servlet.MvcResult;
 class TaskIntegrationTest extends IntegrationTestSupport {
 
     private static final String PASSWORD = "Passw0rd!123";
+
+    @Autowired
+    private AgentExecutionMapper agentExecutionMapper;
+
+    @Test
+    void shouldCancelAndRetryTheSameTask() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        String otherToken = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "取消与重试");
+        Long taskId = createTask(token, projectId, createSubmission(token, projectId), "RULE");
+        String path = "/api/review-tasks/" + taskId;
+
+        mockMvc.perform(post(path + "/cancel").header(HttpHeaders.AUTHORIZATION, bearer(otherToken)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(path + "/retry").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(post(path + "/cancel").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk());
+        taskExecutor.execute(taskId);
+        mockMvc.perform(get(path + "/progress").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.progressPercent").value(100));
+
+        mockMvc.perform(post(path + "/retry").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk());
+        taskExecutor.execute(taskId);
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewMode").value("RULE"))
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+        mockMvc.perform(post(path + "/cancel").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void shouldRetryOnlyTheRequestedFailedAgentAndReplaceReport() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "只重试失败维度");
+        Long taskId = createTask(token, projectId, createSubmission(token, projectId), "RULE");
+        String path = "/api/review-tasks/" + taskId;
+        taskExecutor.execute(taskId);
+
+        // 将该测试创建的任务置成一个成功后保留部分覆盖的状态。
+        agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
+                .eq(AgentExecution::getTaskId, taskId)
+                .eq(AgentExecution::getAgentName, "PerformanceAgent")
+                .set(AgentExecution::getStatus, "FAILED")
+                .set(AgentExecution::getErrorCode, "AGENT_ERROR"));
+
+        mockMvc.perform(post(path + "/retry").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"agentNames":["BugAgent"]}
+                                """))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(post(path + "/retry").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"agentNames":["PerformanceAgent"]}
+                                """))
+                .andExpect(status().isOk());
+        taskExecutor.execute(taskId);
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.agents[0].attemptCount").value(1))
+                .andExpect(jsonPath("$.data.agents[2].attemptCount").value(2))
+                .andExpect(jsonPath("$.data.agents[2].errorCode").doesNotExist());
+        mockMvc.perform(get("/api/reports/" + taskId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk());
+    }
 
     private Long createProject(String token, String name) throws Exception {
         String body = objectMapper.writeValueAsString(Map.of("name", name));

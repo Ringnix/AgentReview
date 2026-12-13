@@ -22,6 +22,7 @@ import com.agentreview.vo.TaskLogVO;
 import com.agentreview.vo.TaskProgressVO;
 import com.agentreview.vo.TaskVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -34,12 +35,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 评审任务服务。
  *
- * <p>阶段 3 范围：任务创建、查询、进度与日志。检测执行在阶段 4 实现，
- * 本阶段任务创建后保持 PENDING，不触发实际评审。
+ * <p>任务创建、查询、取消与重试。
  */
 @Service
 public class ReviewTaskService {
@@ -133,12 +135,90 @@ public class ReviewTaskService {
         writeLog(task.getId(), "DISPATCH", "INFO", null,
                 "任务已创建，模式=" + reviewMode + "，启用 Agent=" + String.join(",", agents));
 
-        // 异步提交执行，立即返回 taskId（NFR-02）；测试中关闭以获得确定性
-        if (taskProperties.autoSubmit()) {
-            taskExecutor.submit(task.getId());
-        }
-
+        dispatchAfterCommit(task.getId());
         return new CreateTaskVO(task.getId(), task.getStatus(), reviewMode, agents, task.getCreatedAt());
+    }
+
+    private void dispatchAfterCommit(Long taskId) {
+        if (taskProperties.autoSubmit()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_COMMITTED) {
+                        taskExecutor.submit(taskId);
+                    }
+                }
+            });
+        }
+    }
+
+    @Transactional
+    public void cancel(Long userId, Long taskId) {
+        requireOwned(userId, taskId);
+        LocalDateTime now = LocalDateTime.now();
+        int changed = taskMapper.update(null, new LambdaUpdateWrapper<ReviewTask>()
+                .eq(ReviewTask::getId, taskId)
+                .in(ReviewTask::getStatus, "PENDING", "PREPROCESSING", "REVIEWING")
+                .set(ReviewTask::getStatus, "CANCELLED")
+                .set(ReviewTask::getFinishedAt, now)
+                .set(ReviewTask::getUpdatedAt, now));
+        if (changed == 0) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE);
+        }
+        agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
+                .eq(AgentExecution::getTaskId, taskId)
+                .in(AgentExecution::getStatus, "PENDING", "RUNNING")
+                .set(AgentExecution::getStatus, "SKIPPED")
+                .set(AgentExecution::getFinishedAt, now));
+        writeLog(taskId, "DISPATCH", "INFO", null, "用户取消评审");
+    }
+
+    @Transactional
+    public void retry(Long userId, Long taskId, List<String> requestedAgents) {
+        ReviewTask task = requireOwned(userId, taskId);
+        List<AgentExecution> executions = agentExecutionMapper.selectList(
+                new LambdaQueryWrapper<AgentExecution>().eq(AgentExecution::getTaskId, taskId));
+        List<String> failed = executions.stream().filter(agent -> "FAILED".equals(agent.getStatus()))
+                .map(AgentExecution::getAgentName).toList();
+        if (!Set.of("FAILED", "CANCELLED").contains(task.getStatus())
+                && !("COMPLETED".equals(task.getStatus()) && !failed.isEmpty())) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE);
+        }
+        List<String> agents = requestedAgents == null || requestedAgents.isEmpty()
+                ? splitAgents(task.getEnabledAgents()) : requestedAgents;
+        if (requestedAgents != null && !requestedAgents.isEmpty() && !failed.containsAll(agents)) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE, "只能指定失败的 Agent");
+        }
+        resolveReviewMode(task.getReviewMode());
+        int changed = taskMapper.update(null, new LambdaUpdateWrapper<ReviewTask>()
+                .eq(ReviewTask::getId, taskId)
+                .eq(ReviewTask::getStatus, task.getStatus())
+                .eq(ReviewTask::getRunVersion, task.getRunVersion())
+                .set(ReviewTask::getRunVersion, task.getRunVersion() + 1)
+                .set(ReviewTask::getStatus, "PENDING")
+                .set(ReviewTask::getStartedAt, null)
+                .set(ReviewTask::getFinishedAt, null)
+                .set(ReviewTask::getDurationMs, null)
+                .set(ReviewTask::getErrorCode, null)
+                .set(ReviewTask::getErrorMessage, null)
+                .set(ReviewTask::getUpdatedAt, LocalDateTime.now()));
+        if (changed == 0) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE);
+        }
+        agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
+                .eq(AgentExecution::getTaskId, taskId)
+                .in(AgentExecution::getAgentName, agents)
+                .set(AgentExecution::getStatus, "PENDING")
+                .set(AgentExecution::getStartedAt, null)
+                .set(AgentExecution::getFinishedAt, null)
+                .set(AgentExecution::getDurationMs, null)
+                .set(AgentExecution::getPromptTokens, null)
+                .set(AgentExecution::getCompletionTokens, null)
+                .set(AgentExecution::getErrorCode, null)
+                .set(AgentExecution::getErrorMessage, null)
+                .set(AgentExecution::getRawResult, null));
+        writeLog(taskId, "DISPATCH", "INFO", null, "重试 Agent：" + String.join(",", agents));
+        dispatchAfterCommit(taskId);
     }
 
     public PageResult<TaskVO> list(Long userId, TaskQuery query) {

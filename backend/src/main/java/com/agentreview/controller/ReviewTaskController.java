@@ -71,6 +71,21 @@ public class ReviewTaskController {
         return Result.ok(reviewTaskService.agents(loginUser.userId(), taskId));
     }
 
+    @PostMapping("/{taskId}/cancel")
+    public Result<Void> cancel(@CurrentUser LoginUser loginUser, @PathVariable Long taskId) {
+        reviewTaskService.cancel(loginUser.userId(), taskId);
+        return Result.ok(null);
+    }
+
+    @PostMapping("/{taskId}/retry")
+    public Result<Void> retry(@CurrentUser LoginUser loginUser, @PathVariable Long taskId,
+                              @RequestBody(required = false) RetryRequest request) {
+        reviewTaskService.retry(loginUser.userId(), taskId, request == null ? null : request.agentNames());
+        return Result.ok(null);
+    }
+
+    public record RetryRequest(List<String> agentNames) {}
+
     @GetMapping("/{taskId}/logs")
     public Result<PageResult<TaskLogVO>> logs(@CurrentUser LoginUser loginUser,
                                               @PathVariable Long taskId,

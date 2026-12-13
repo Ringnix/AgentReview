@@ -3,6 +3,7 @@ package com.agentreview.fusion;
 import com.agentreview.detector.RawIssue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -58,7 +59,7 @@ public class IssueParser {
 
         JsonNode root;
         try {
-            root = objectMapper.readTree(text);
+            root = objectMapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(text);
         } catch (Exception e) {
             log.debug("JSON 解析失败：{}", e.getMessage());
             return ParseResult.fail("PARSE_INVALID");

@@ -26,6 +26,9 @@ import com.agentreview.mapper.SubmittedFileMapper;
 import com.agentreview.mapper.TaskLogMapper;
 import com.agentreview.util.FileHashUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -37,10 +40,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 评审任务执行器。
@@ -52,7 +59,7 @@ import org.springframework.stereotype.Component;
  * 只要有任意 Agent 成功，任务仍标记 COMPLETED 并在报告中说明覆盖范围。
  */
 @Component
-public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
+public class ReviewTaskExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewTaskExecutor.class);
 
@@ -70,6 +77,8 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
     private final ReportBuilder reportBuilder;
     private final com.agentreview.config.StorageProperties storageProperties;
     private final Executor taskExecutor;
+    private final TransactionTemplate transaction;
+    private final ObjectMapper objectMapper;
 
     public ReviewTaskExecutor(ReviewTaskMapper taskMapper,
                               AgentExecutionMapper agentExecutionMapper,
@@ -84,7 +93,8 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
                               FusionService fusionService,
                               ReportBuilder reportBuilder,
                               com.agentreview.config.StorageProperties storageProperties,
-                              @Qualifier(AsyncConfig.TASK_POOL) Executor taskExecutor) {
+                              @Qualifier(AsyncConfig.TASK_POOL) Executor taskExecutor,
+                              PlatformTransactionManager transactionManager, ObjectMapper objectMapper) {
         this.taskMapper = taskMapper;
         this.agentExecutionMapper = agentExecutionMapper;
         this.submissionMapper = submissionMapper;
@@ -99,58 +109,77 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         this.reportBuilder = reportBuilder;
         this.storageProperties = storageProperties;
         this.taskExecutor = taskExecutor;
+        this.transaction = new TransactionTemplate(transactionManager);
+        this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.objectMapper = objectMapper;
     }
 
     /** 异步提交任务执行。 */
     public void submit(Long taskId) {
-        taskExecutor.execute(() -> execute(taskId));
+        try {
+            taskExecutor.execute(() -> execute(taskId));
+        } catch (RejectedExecutionException e) {
+            transaction.executeWithoutResult(status -> {
+                ReviewTask pending = taskMapper.lockById(taskId);
+                if (pending != null && "PENDING".equals(pending.getStatus())) {
+                    failCurrentRun(taskId, "TASK_QUEUE_FULL", "评审队列已满，请稍后重试", LocalDateTime.now());
+                }
+            });
+        }
     }
 
     /** 同步执行任务。测试可直接调用。 */
     public void execute(Long taskId) {
         LocalDateTime startedAt = LocalDateTime.now();
-        try {
-            ReviewTask task = taskMapper.selectById(taskId);
-            if (task == null) {
-                log.warn("任务不存在 taskId={}", taskId);
-                return;
+        ReviewTask task = transaction.execute(status -> {
+            ReviewTask pending = taskMapper.lockById(taskId);
+            if (pending == null || !"PENDING".equals(pending.getStatus())) {
+                return null;
             }
             updateTaskStatus(taskId, "PREPROCESSING", startedAt, null, null);
-
+            return pending;
+        });
+        if (task == null) {
+            return;
+        }
+        try {
             List<CodeContext> contexts = loadContexts(task);
             if (contexts.isEmpty()) {
-                fail(taskId, "NO_JAVA_FILE", "提交中无可评审的 Java 文件", startedAt);
+                fail(task, "NO_JAVA_FILE", "提交中无可评审的 Java 文件", startedAt);
                 return;
             }
             writeLog(taskId, "PREPROCESS", "INFO", null,
                     "预处理完成，可分析 Java 文件 " + contexts.size() + " 个");
 
-            updateTaskStatus(taskId, "REVIEWING", startedAt, null, null);
+            changeStage(task, "REVIEWING", startedAt);
             List<RawIssue> rawIssues = runAgents(task, contexts);
 
             if (rawIssues.isEmpty() && allAgentsFailed(taskId)) {
-                fail(taskId, "ALL_AGENTS_FAILED", "全部 Agent 执行失败", startedAt);
+                fail(task, "ALL_AGENTS_FAILED", "全部 Agent 执行失败", startedAt);
                 return;
             }
 
-            updateTaskStatus(taskId, "AGGREGATING", startedAt, null, null);
+            changeStage(task, "AGGREGATING", startedAt);
             Map<String, CodeContext> ctxMap = FusionService.indexContexts(contexts);
             FusionService.FusionResult fused = fusionService.fuse(rawIssues, ctxMap);
 
             String coverageNote = buildCoverageNote(taskId);
-            persist(task, fused, coverageNote, contexts.size(), startedAt);
-
-            updateTaskStatus(taskId, "COMPLETED", startedAt, null, null);
-            writeLog(taskId, "REPORT", "INFO", null,
-                    "任务完成，融合后问题 " + fused.issues().size() + " 个，合并 "
-                            + fused.mergedCount() + " 条，冲突 " + fused.conflictCount() + " 组");
+            withCurrentRun(task, () -> {
+                persist(task, fused, coverageNote, contexts.size());
+                updateTaskStatus(taskId, "COMPLETED", startedAt, null, null);
+                writeLog(taskId, "REPORT", "INFO", null,
+                        "任务完成，融合后问题 " + fused.issues().size() + " 个，合并 "
+                                + fused.mergedCount() + " 条，冲突 " + fused.conflictCount() + " 组");
+            });
+        } catch (TaskCancelledException e) {
+            log.debug("结束已取消的任务 taskId={}", taskId);
         } catch (com.agentreview.common.BizException e) {
             log.error("任务执行业务异常 taskId={} code={} msg={}",
                     taskId, e.getErrorCode().getCode(), e.getMessage());
-            fail(taskId, e.getErrorCode().name(), e.getMessage(), startedAt);
+            fail(task, e.getErrorCode().name(), e.getMessage(), startedAt);
         } catch (Exception e) {
             log.error("任务执行异常 taskId={}", taskId, e);
-            fail(taskId, "INTERNAL_ERROR", "任务执行异常", startedAt);
+            fail(task, "INTERNAL_ERROR", "任务执行异常", startedAt);
         }
     }
 
@@ -199,36 +228,47 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         return contexts;
     }
 
-    private List<RawIssue> runAgents(ReviewTask task, List<CodeContext> contexts) {
+    private List<RawIssue> runAgents(ReviewTask task, List<CodeContext> contexts) throws IOException {
         List<AgentExecution> executions = agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>()
                         .eq(AgentExecution::getTaskId, task.getId())
                         .orderByAsc(AgentExecution::getId));
 
         List<AgentExecution> active = executions.stream()
-                .filter(e -> !"SKIPPED".equals(e.getStatus()))
+                .filter(e -> "PENDING".equals(e.getStatus()))
                 .toList();
-
-        if ("AI".equalsIgnoreCase(task.getReviewMode())) {
-            AiReviewRunner.AiRunResult result = aiReviewRunner.run(task, contexts, active, this);
-            return result.issues();
+        AgentWriter writer = new AgentWriter(task);
+        List<RawIssue> all = new ArrayList<>();
+        for (AgentExecution execution : executions) {
+            if ("SUCCESS".equals(execution.getStatus())) {
+                all.addAll(readPreviousIssues(execution, contexts));
+            }
         }
 
-        List<RawIssue> all = new ArrayList<>();
+        if ("AI".equalsIgnoreCase(task.getReviewMode())) {
+            if (!active.isEmpty()) {
+                all.addAll(aiReviewRunner.run(task, contexts, active, writer,
+                        () -> !isCurrentRun(task, taskMapper.selectById(task.getId()))).issues());
+            }
+            return all;
+        }
+
         for (AgentExecution execution : active) {
             long begin = System.currentTimeMillis();
-            markRunning(execution);
+            writer.markRunning(execution);
             try {
                 Detector detector = detectorFactory.ruleDetector(execution.getAgentName());
                 List<RawIssue> issues = detector.detect(contexts);
+                writer.markFinished(execution, "SUCCESS", System.currentTimeMillis() - begin,
+                        null, null, null, null, objectMapper.writeValueAsString(issues));
                 all.addAll(issues);
-                markFinished(execution, "SUCCESS", System.currentTimeMillis() - begin,
-                        null, null, null, null, null);
                 writeLog(task.getId(), "AGENT", "INFO", execution.getAgentName(),
                         "执行成功，产出原始问题 " + issues.size() + " 条");
+            } catch (TaskCancelledException e) {
+                throw e;
             } catch (Exception e) {
                 log.error("Agent 执行失败 taskId={} agent={}", task.getId(), execution.getAgentName(), e);
-                markFinished(execution, "FAILED", System.currentTimeMillis() - begin,
+                writer.markFinished(execution, "FAILED", System.currentTimeMillis() - begin,
                         null, null, "AGENT_ERROR", truncate(e.getMessage(), 1000), null);
                 writeLog(task.getId(), "AGENT", "ERROR", execution.getAgentName(),
                         "执行失败：" + e.getClass().getSimpleName());
@@ -237,28 +277,36 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         return all;
     }
 
-    private String resolveDetector(String reviewMode, String agentName) {
-        return detectorFactory.ruleDetector(agentName).detectorName();
+    private List<RawIssue> readPreviousIssues(AgentExecution execution, List<CodeContext> contexts)
+            throws IOException {
+        if ("LLM".equals(execution.getDetectorType())) {
+            return aiReviewRunner.parsePreviousIssues(execution);
+        }
+        // 阶段 5 及更早的规则模式没有保存检测器原始输出。
+        if (execution.getRawResult() == null) {
+            return detectorFactory.ruleDetector(execution.getAgentName()).detect(contexts);
+        }
+        return objectMapper.readValue(execution.getRawResult(), new TypeReference<List<RawIssue>>() {});
     }
 
     private boolean allAgentsFailed(Long taskId) {
         List<AgentExecution> executions = agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>().eq(AgentExecution::getTaskId, taskId));
-        return executions.stream().allMatch(a -> "FAILED".equals(a.getStatus()));
+        return executions.stream().noneMatch(a -> "SUCCESS".equals(a.getStatus()));
     }
 
     private String buildCoverageNote(Long taskId) {
         List<AgentExecution> failed = agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>()
                         .eq(AgentExecution::getTaskId, taskId)
-                        .eq(AgentExecution::getStatus, "FAILED"));
+                        .in(AgentExecution::getStatus, "FAILED", "SKIPPED"));
         if (failed.isEmpty()) {
             return null;
         }
         StringBuilder sb = new StringBuilder("本次评审未覆盖以下维度：");
         for (AgentExecution a : failed) {
             sb.append(a.getAgentName())
-                    .append("（执行失败，原因：")
+                    .append("（未完成，原因：")
                     .append(a.getErrorCode() == null ? "未知" : a.getErrorCode())
                     .append("）；");
         }
@@ -267,7 +315,20 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
     }
 
     private void persist(ReviewTask task, FusionService.FusionResult fused, String coverageNote,
-                         int totalFiles, LocalDateTime startedAt) {
+                         int totalFiles) {
+        Map<List<Object>, ReviewIssue> previous = new HashMap<>();
+        if (task.getRunVersion() > 0) {
+            for (ReviewIssue issue : issueMapper.selectList(new LambdaQueryWrapper<ReviewIssue>()
+                    .eq(ReviewIssue::getTaskId, task.getId()))) {
+                previous.put(List.of(issue.getFilePath(), issue.getStartLine(),
+                        issue.getCategory(), issue.getTitle()), issue);
+            }
+            relationMapper.delete(new LambdaQueryWrapper<IssueAgentRelation>()
+                    .inSql(IssueAgentRelation::getIssueId,
+                            "SELECT id FROM review_issue WHERE task_id = " + task.getId()));
+            issueMapper.delete(new LambdaQueryWrapper<ReviewIssue>().eq(ReviewIssue::getTaskId, task.getId()));
+            reportMapper.delete(new LambdaQueryWrapper<ReviewReport>().eq(ReviewReport::getTaskId, task.getId()));
+        }
         Map<String, Long> agentExecutionIds = new HashMap<>();
         for (AgentExecution a : agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>().eq(AgentExecution::getTaskId, task.getId()))) {
@@ -289,7 +350,13 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
             issue.setSuggestion(fusedIssue.suggestion());
             issue.setConfidence(fusedIssue.confidence() == null ? null
                     : BigDecimal.valueOf(fusedIssue.confidence()).setScale(2, RoundingMode.HALF_UP));
-            issue.setStatus("OPEN");
+            ReviewIssue original = previous.get(List.of(issue.getFilePath(), issue.getStartLine(),
+                    issue.getCategory(), issue.getTitle()));
+            issue.setStatus(original == null ? "OPEN" : original.getStatus());
+            if (original != null) {
+                issue.setStatusUpdatedBy(original.getStatusUpdatedBy());
+                issue.setStatusUpdatedAt(original.getStatusUpdatedAt());
+            }
             issue.setVerifyFlag(fusedIssue.verifyFlag());
             issue.setConflictFlag(fusedIssue.conflictFlag());
             issue.setRuleId(fusedIssue.ruleId());
@@ -333,8 +400,7 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         taskMapper.updateById(update);
     }
 
-    @Override
-    public void markRunning(AgentExecution execution) {
+    private void markRunning(AgentExecution execution) {
         AgentExecution update = new AgentExecution();
         update.setId(execution.getId());
         update.setStatus("RUNNING");
@@ -343,8 +409,7 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         agentExecutionMapper.updateById(update);
     }
 
-    @Override
-    public void markFinished(AgentExecution execution, String status, Long durationMs,
+    private void markFinished(AgentExecution execution, String status, Long durationMs,
                              Integer promptTokens, Integer completionTokens,
                              String errorCode, String errorMessage, String rawResult) {
         AgentExecution update = new AgentExecution();
@@ -368,7 +433,7 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         update.setUpdatedAt(LocalDateTime.now());
         if (errorCode != null) {
             update.setErrorCode(errorCode);
-            update.setErrorMessage(errorMessage);
+            update.setErrorMessage(truncate(errorMessage, 1000));
         }
         if ("COMPLETED".equals(status) || "FAILED".equals(status)) {
             update.setFinishedAt(LocalDateTime.now());
@@ -380,9 +445,63 @@ public class ReviewTaskExecutor implements AiReviewRunner.AgentStatusWriter {
         taskMapper.updateById(update);
     }
 
-    private void fail(Long taskId, String errorCode, String message, LocalDateTime startedAt) {
+    private void fail(ReviewTask task, String errorCode, String message, LocalDateTime startedAt) {
+        try {
+            withCurrentRun(task, () -> failCurrentRun(task.getId(), errorCode, message, startedAt));
+        } catch (TaskCancelledException ignored) {
+            // 取消或后续重试已接管状态。
+        }
+    }
+
+    private void failCurrentRun(Long taskId, String errorCode, String message, LocalDateTime startedAt) {
         updateTaskStatus(taskId, "FAILED", startedAt, errorCode, message);
+        agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
+                .eq(AgentExecution::getTaskId, taskId)
+                .in(AgentExecution::getStatus, "PENDING", "RUNNING")
+                .set(AgentExecution::getStatus, "FAILED")
+                .set(AgentExecution::getErrorCode, errorCode)
+                .set(AgentExecution::getErrorMessage, truncate(message, 1000))
+                .set(AgentExecution::getFinishedAt, LocalDateTime.now()));
         writeLog(taskId, "REPORT", "ERROR", null, message);
+    }
+
+    private void changeStage(ReviewTask task, String stage, LocalDateTime startedAt) {
+        withCurrentRun(task, () -> updateTaskStatus(task.getId(), stage, startedAt, null, null));
+    }
+
+    private boolean isCurrentRun(ReviewTask task, ReviewTask current) {
+        return current != null && !"CANCELLED".equals(current.getStatus())
+                && task.getRunVersion().equals(current.getRunVersion());
+    }
+
+    private void withCurrentRun(ReviewTask task, Runnable action) {
+        transaction.executeWithoutResult(status -> {
+            if (!isCurrentRun(task, taskMapper.lockById(task.getId()))) {
+                throw new TaskCancelledException(task.getId());
+            }
+            action.run();
+        });
+    }
+
+    private final class AgentWriter implements AiReviewRunner.AgentStatusWriter {
+        private final ReviewTask task;
+
+        private AgentWriter(ReviewTask task) {
+            this.task = task;
+        }
+
+        @Override
+        public void markRunning(AgentExecution execution) {
+            withCurrentRun(task, () -> ReviewTaskExecutor.this.markRunning(execution));
+        }
+
+        @Override
+        public void markFinished(AgentExecution execution, String status, Long durationMs,
+                                 Integer promptTokens, Integer completionTokens,
+                                 String errorCode, String errorMessage, String rawResult) {
+            withCurrentRun(task, () -> ReviewTaskExecutor.this.markFinished(execution, status, durationMs,
+                    promptTokens, completionTokens, errorCode, errorMessage, rawResult));
+        }
     }
 
     private void writeLog(Long taskId, String stage, String level, String agentName, String message) {

@@ -3,9 +3,12 @@ package com.agentreview.client;
 import com.agentreview.common.BizException;
 import com.agentreview.common.ErrorCode;
 import com.agentreview.config.AiServiceProperties;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -23,11 +26,14 @@ public class AiServiceClient {
     private static final String SECRET_HEADER = "X-Shared-Secret";
 
     private final RestClient restClient;
-    private final AiServiceProperties properties;
-
     public AiServiceClient(AiServiceProperties properties) {
-        this.properties = properties;
+        HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofMillis(properties.connectTimeoutMs())).build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(Duration.ofMillis(properties.readTimeoutMs()));
         this.restClient = RestClient.builder()
+                .requestFactory(factory)
                 .baseUrl(properties.baseUrl())
                 .defaultHeader(SECRET_HEADER, properties.sharedSecret())
                 .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)

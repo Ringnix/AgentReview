@@ -1,0 +1,995 @@
+{
+  "run_at": "2026-12-13T18:54:57.731363+08:00",
+  "model": "glm-4-flash",
+  "temperature": 0.1,
+  "max_tokens": 4096,
+  "labels": [
+    {
+      "file": "ReviewSample.java",
+      "lines": [
+        6,
+        7
+      ],
+      "category": "BUG",
+      "reason": "循环边界包含数组长度，必然访问越界下标（非空数组引用）。"
+    },
+    {
+      "file": "ReviewSample.java",
+      "lines": [
+        14,
+        15
+      ],
+      "category": "PERFORMANCE",
+      "reason": "循环内反复拼接累积字符串，多次复制已有字符。"
+    },
+    {
+      "file": "ReviewSample.java",
+      "lines": [
+        21,
+        24
+      ],
+      "category": "QUALITY",
+      "reason": "条件分支分别返回 true 和 false，可直接返回条件。"
+    }
+  ],
+  "samples": {
+    "ReviewSample.java": {
+      "RULE": {
+        "task_id": 44,
+        "status": "COMPLETED",
+        "seconds": 2.101,
+        "agents": [
+          {
+            "agentName": "BugAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "PMD",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 770,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "SecurityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "PMD",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 14,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "PerformanceAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "PMD",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 90,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "QualityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "CHECKSTYLE",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 810,
+            "errorCode": null,
+            "errorMessage": null
+          }
+        ],
+        "issues": [
+          {
+            "issueId": 357,
+            "filePath": "ReviewSample.java",
+            "startLine": 15,
+            "endLine": 15,
+            "category": "PERFORMANCE",
+            "severity": "MEDIUM",
+            "title": "UseStringBufferForStringAppends",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "UseStringBufferForStringAppends",
+            "sourceAgents": [
+              "PerformanceAgent"
+            ]
+          },
+          {
+            "issueId": 358,
+            "filePath": "ReviewSample.java",
+            "startLine": 1,
+            "endLine": 1,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "TypeNameMismatch",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "TypeNameMismatch",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 361,
+            "filePath": "ReviewSample.java",
+            "startLine": 1,
+            "endLine": 1,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "PackageDeclaration：软件包名称与目录不同。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.coding.PackageDeclarationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 362,
+            "filePath": "ReviewSample.java",
+            "startLine": 3,
+            "endLine": 3,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "MissingJavadocType：缺少 'ReviewSample' 的 Javadoc 。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.javadoc.MissingJavadocTypeCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 363,
+            "filePath": "ReviewSample.java",
+            "startLine": 4,
+            "endLine": 4,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def modifier' 缩进了4个缩进符，应为2个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 364,
+            "filePath": "ReviewSample.java",
+            "startLine": 4,
+            "endLine": 4,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "MissingJavadocMethod：缺少 'count' 的 Javadoc 。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.javadoc.MissingJavadocMethodCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 365,
+            "filePath": "ReviewSample.java",
+            "startLine": 5,
+            "endLine": 5,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def' 子元素缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 366,
+            "filePath": "ReviewSample.java",
+            "startLine": 7,
+            "endLine": 7,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'for' 子元素缩进了12个缩进符，应为6个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 367,
+            "filePath": "ReviewSample.java",
+            "startLine": 8,
+            "endLine": 8,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'for rcurly' 缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 368,
+            "filePath": "ReviewSample.java",
+            "startLine": 9,
+            "endLine": 9,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def' 子元素缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 369,
+            "filePath": "ReviewSample.java",
+            "startLine": 12,
+            "endLine": 12,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def modifier' 缩进了4个缩进符，应为2个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 370,
+            "filePath": "ReviewSample.java",
+            "startLine": 12,
+            "endLine": 12,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "MissingJavadocMethod：缺少 'join' 的 Javadoc 。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.javadoc.MissingJavadocMethodCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 371,
+            "filePath": "ReviewSample.java",
+            "startLine": 13,
+            "endLine": 13,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def' 子元素缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 372,
+            "filePath": "ReviewSample.java",
+            "startLine": 15,
+            "endLine": 15,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'for' 子元素缩进了12个缩进符，应为6个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 373,
+            "filePath": "ReviewSample.java",
+            "startLine": 16,
+            "endLine": 16,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'for rcurly' 缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 374,
+            "filePath": "ReviewSample.java",
+            "startLine": 17,
+            "endLine": 17,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def' 子元素缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 375,
+            "filePath": "ReviewSample.java",
+            "startLine": 20,
+            "endLine": 20,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def modifier' 缩进了4个缩进符，应为2个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 376,
+            "filePath": "ReviewSample.java",
+            "startLine": 20,
+            "endLine": 20,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "MissingJavadocMethod：缺少 'positive' 的 Javadoc 。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.javadoc.MissingJavadocMethodCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 377,
+            "filePath": "ReviewSample.java",
+            "startLine": 22,
+            "endLine": 22,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'if' 子元素缩进了12个缩进符，应为6个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 378,
+            "filePath": "ReviewSample.java",
+            "startLine": 23,
+            "endLine": 23,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'if rcurly' 缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 379,
+            "filePath": "ReviewSample.java",
+            "startLine": 26,
+            "endLine": 26,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def rcurly' 缩进了4个缩进符，应为2个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 359,
+            "filePath": "ReviewSample.java",
+            "startLine": 4,
+            "endLine": 4,
+            "category": "QUALITY",
+            "severity": "LOW",
+            "title": "UseVarargs",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "UseVarargs",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 360,
+            "filePath": "ReviewSample.java",
+            "startLine": 12,
+            "endLine": 12,
+            "category": "QUALITY",
+            "severity": "LOW",
+            "title": "UseVarargs",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "UseVarargs",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          }
+        ],
+        "report": {
+          "total": 23,
+          "bySeverity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 21,
+            "LOW": 2,
+            "INFO": 0
+          },
+          "byCategory": {
+            "PERFORMANCE": 1,
+            "QUALITY": 22
+          },
+          "byAgent": {
+            "PerformanceAgent": 1,
+            "QualityAgent": 22
+          }
+        },
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "merged_count": 7
+      },
+      "MULTI": {
+        "task_id": 45,
+        "status": "COMPLETED",
+        "seconds": 23.94,
+        "agents": [
+          {
+            "agentName": "BugAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 11086,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "SecurityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 3666,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "PerformanceAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 13708,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "QualityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 23304,
+            "errorCode": null,
+            "errorMessage": null
+          }
+        ],
+        "issues": [
+          {
+            "issueId": 380,
+            "filePath": "ReviewSample.java",
+            "startLine": 6,
+            "endLine": 6,
+            "category": "BUG",
+            "severity": "CRITICAL",
+            "title": "Array Index Out of Bounds",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "BugAgent"
+            ]
+          },
+          {
+            "issueId": 383,
+            "filePath": "ReviewSample.java",
+            "startLine": 6,
+            "endLine": 6,
+            "category": "QUALITY",
+            "severity": "CRITICAL",
+            "title": "Array Index Out of Bounds",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 381,
+            "filePath": "ReviewSample.java",
+            "startLine": 6,
+            "endLine": 6,
+            "category": "PERFORMANCE",
+            "severity": "HIGH",
+            "title": "Index out of bounds in loop",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "PerformanceAgent"
+            ]
+          },
+          {
+            "issueId": 382,
+            "filePath": "ReviewSample.java",
+            "startLine": 14,
+            "endLine": 17,
+            "category": "PERFORMANCE",
+            "severity": "MEDIUM",
+            "title": "Inefficient string concatenation",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "PerformanceAgent"
+            ]
+          },
+          {
+            "issueId": 384,
+            "filePath": "ReviewSample.java",
+            "startLine": 20,
+            "endLine": 25,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Redundant Else Block",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 385,
+            "filePath": "ReviewSample.java",
+            "startLine": 3,
+            "endLine": 3,
+            "category": "QUALITY",
+            "severity": "LOW",
+            "title": "Use of Final Modifier",
+            "confidence": 0.5,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 386,
+            "filePath": "ReviewSample.java",
+            "startLine": 13,
+            "endLine": 17,
+            "category": "QUALITY",
+            "severity": "LOW",
+            "title": "Use of String Concatenation",
+            "confidence": 0.8,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          }
+        ],
+        "report": {
+          "total": 7,
+          "bySeverity": {
+            "CRITICAL": 2,
+            "HIGH": 1,
+            "MEDIUM": 2,
+            "LOW": 2,
+            "INFO": 0
+          },
+          "byCategory": {
+            "BUG": 1,
+            "PERFORMANCE": 2,
+            "QUALITY": 4
+          },
+          "byAgent": {
+            "BugAgent": 1,
+            "PerformanceAgent": 2,
+            "QualityAgent": 4
+          }
+        },
+        "prompt_tokens": 3254,
+        "completion_tokens": 1005,
+        "merged_count": 0
+      },
+      "SINGLE": {
+        "status": "SUCCESS",
+        "seconds": 13.355,
+        "prompt_tokens": 681,
+        "completion_tokens": 281,
+        "issues": [
+          {
+            "file_path": "ReviewSample.java",
+            "start_line": 6,
+            "end_line": 6,
+            "category": "BUG",
+            "severity": "CRITICAL",
+            "title": "Array Index Out of Bounds",
+            "description": "The loop condition uses `i <= values.length`, which will cause an ArrayIndexOutOfBoundsException when `values` is null or empty.",
+            "evidence": "for (int i = 0; i <= values.length; i++)",
+            "suggestion": "Change the loop condition to `i < values.length` to prevent the index from going out of bounds.",
+            "confidence": 1.0
+          },
+          {
+            "file_path": "ReviewSample.java",
+            "start_line": 14,
+            "end_line": 14,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Inefficient String Concatenation",
+            "description": "The use of `+=` for string concatenation in a loop is inefficient as it creates a new String object in each iteration.",
+            "evidence": "result += value;",
+            "suggestion": "Use a StringBuilder to improve performance.",
+            "confidence": 1.0
+          }
+        ]
+      }
+    },
+    "ControlSample.java": {
+      "RULE": {
+        "task_id": 46,
+        "status": "COMPLETED",
+        "seconds": 0.575,
+        "agents": [
+          {
+            "agentName": "BugAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "PMD",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 103,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "SecurityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "PMD",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 6,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "PerformanceAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "PMD",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 45,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "QualityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "CHECKSTYLE",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 179,
+            "errorCode": null,
+            "errorMessage": null
+          }
+        ],
+        "issues": [
+          {
+            "issueId": 387,
+            "filePath": "ControlSample.java",
+            "startLine": 1,
+            "endLine": 1,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "TypeNameMismatch",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "TypeNameMismatch",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 388,
+            "filePath": "ControlSample.java",
+            "startLine": 1,
+            "endLine": 1,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "PackageDeclaration：软件包名称与目录不同。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.coding.PackageDeclarationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 389,
+            "filePath": "ControlSample.java",
+            "startLine": 3,
+            "endLine": 3,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "MissingJavadocType：缺少 'ControlSample' 的 Javadoc 。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.javadoc.MissingJavadocTypeCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 390,
+            "filePath": "ControlSample.java",
+            "startLine": 4,
+            "endLine": 4,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def modifier' 缩进了4个缩进符，应为2个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          },
+          {
+            "issueId": 391,
+            "filePath": "ControlSample.java",
+            "startLine": 5,
+            "endLine": 5,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Indentation：'method def' 子元素缩进了8个缩进符，应为4个。",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": "com.puppycrawl.tools.checkstyle.checks.indentation.IndentationCheck",
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          }
+        ],
+        "report": {
+          "total": 5,
+          "bySeverity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 5,
+            "LOW": 0,
+            "INFO": 0
+          },
+          "byCategory": {
+            "QUALITY": 5
+          },
+          "byAgent": {
+            "QualityAgent": 5
+          }
+        },
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "merged_count": 2
+      },
+      "MULTI": {
+        "task_id": 47,
+        "status": "COMPLETED",
+        "seconds": 5.221,
+        "agents": [
+          {
+            "agentName": "BugAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 866,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "SecurityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 1558,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "PerformanceAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 1075,
+            "errorCode": null,
+            "errorMessage": null
+          },
+          {
+            "agentName": "QualityAgent",
+            "agentType": "SPECIALIST",
+            "detectorType": "LLM",
+            "status": "SUCCESS",
+            "attemptCount": 1,
+            "durationMs": 4618,
+            "errorCode": null,
+            "errorMessage": null
+          }
+        ],
+        "issues": [
+          {
+            "issueId": 392,
+            "filePath": "ControlSample.java",
+            "startLine": 3,
+            "endLine": 7,
+            "category": "QUALITY",
+            "severity": "INFO",
+            "title": "Class naming convention",
+            "confidence": 1.0,
+            "status": "OPEN",
+            "verifyFlag": "VERIFIED",
+            "conflictFlag": 0,
+            "ruleId": null,
+            "sourceAgents": [
+              "QualityAgent"
+            ]
+          }
+        ],
+        "report": {
+          "total": 1,
+          "bySeverity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 0,
+            "LOW": 0,
+            "INFO": 1
+          },
+          "byCategory": {
+            "QUALITY": 1
+          },
+          "byAgent": {
+            "QualityAgent": 1
+          }
+        },
+        "prompt_tokens": 2682,
+        "completion_tokens": 169,
+        "merged_count": 0
+      },
+      "SINGLE": {
+        "status": "SUCCESS",
+        "seconds": 12.601,
+        "prompt_tokens": 538,
+        "completion_tokens": 248,
+        "issues": [
+          {
+            "file_path": "ControlSample.java",
+            "start_line": 3,
+            "end_line": 7,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Class should be documented",
+            "description": "The class lacks a Javadoc comment explaining its purpose and usage.",
+            "evidence": "public final class ControlSample {",
+            "suggestion": "Add a Javadoc comment at the beginning of the class.",
+            "confidence": 1.0
+          },
+          {
+            "file_path": "ControlSample.java",
+            "start_line": 4,
+            "end_line": 6,
+            "category": "QUALITY",
+            "severity": "MEDIUM",
+            "title": "Method should be documented",
+            "description": "The method lacks a Javadoc comment explaining its purpose, parameters, and return value.",
+            "evidence": "public boolean positive(int value) {",
+            "suggestion": "Add a Javadoc comment at the beginning of the method.",
+            "confidence": 1.0
+          }
+        ]
+      }
+    }
+  }
+}

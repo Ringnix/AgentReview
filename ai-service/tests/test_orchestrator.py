@@ -1,11 +1,54 @@
 """编排器测试。使用 Mock 模型，不调用网络。"""
 
 import json
+from threading import Event, Thread
 
 from app.config import Settings
 from app.llm import MockLlmClient
 from app.models import FileInput, ReviewRequest
 from app.orchestrator import Orchestrator, TaskStore, build_numbered_code, split_ranges
+
+
+def test_multiple_files_produce_one_json_document():
+    store = TaskStore()
+    model = MockLlmClient({"issues": [{"title": "sample"}]})
+    orchestrator = Orchestrator(make_settings(), model, store)
+    request = make_request()
+    request.files.append(FileInput(file_id=2, file_path="B.java", content="class B {}", line_count=1))
+    request.agents = ["BugAgent"]
+    orchestrator.run(request)
+    result = store.get(request.task_id).agents[0]
+    assert json.loads(result.raw_result)["issues"] == [{"title": "sample"}, {"title": "sample"}]
+
+
+def test_cancel_stops_later_chunks_and_prevents_result_from_reappearing():
+    entered = Event()
+    release = Event()
+    calls = []
+
+    class BlockingModel:
+        def chat(self, system_prompt, user_prompt):
+            calls.append(user_prompt)
+            entered.set()
+            assert release.wait(5)
+            return '{"issues":[]}', 1, 1
+
+    store = TaskStore()
+    orchestrator = Orchestrator(make_settings(), BlockingModel(), store)
+    request = make_request()
+    request.files.append(FileInput(file_id=2, file_path="B.java", content="class B {}", line_count=1))
+    request.agents = ["BugAgent"]
+    worker = Thread(target=orchestrator.run, args=(request,))
+    worker.start()
+    try:
+        assert entered.wait(5)
+        store.remove(request.task_id)
+    finally:
+        release.set()
+        worker.join(5)
+    assert not worker.is_alive()
+    assert len(calls) == 1
+    assert store.get(request.task_id) is None
 
 
 def make_settings() -> Settings:
@@ -161,3 +204,4 @@ def test_store_should_remove_task():
     store.remove(1)
 
     assert store.get(1) is None
+import json

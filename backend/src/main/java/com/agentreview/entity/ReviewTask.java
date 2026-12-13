@@ -25,6 +25,7 @@ public class ReviewTask {
     private String severityFilter;
     /** PENDING/PREPROCESSING/REVIEWING/AGGREGATING/COMPLETED/FAILED/CANCELLED */
     private String status;
+    private Integer runVersion;
     private Integer totalFiles;
     private Integer issueCount;
     private String errorCode;
@@ -113,6 +114,10 @@ public class ReviewTask {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public Integer getRunVersion() {
+        return runVersion;
     }
 
     public Integer getTotalFiles() {
