@@ -529,7 +529,7 @@
 }
 ```
 
-**`ruleId`：** 规则模式下为命中的规则 ID（如 `R-SEC-01`），AI 模式为 `null`。
+**`ruleId`：** 规则模式下为 PMD/Checkstyle 的规则名（如 `NullAssignment`、`EmptyCatchBlock`），AI 模式为 `null`。
 
 #### GET /api/issues/{issueId}
 
@@ -703,17 +703,69 @@
 
 #### GET /internal/reviews/{taskId}
 
-**响应：**
+**Java 侧每 1 秒轮询此接口**，取进度与结果。
+
+**执行中响应（`stage` ≠ `DONE` / `FAILED`）：**
 
 ```json
 {
   "taskId": 21,
   "stage": "REVIEWING",
   "agents": [
-    { "agentName": "BugAgent", "status": "SUCCESS", "durationMs": 15230 }
+    { "agentName": "BugAgent", "detectorType": "LLM", "status": "SUCCESS",
+      "attemptCount": 1, "durationMs": 15230,
+      "promptTokens": 5230, "completionTokens": 812,
+      "errorCode": null, "errorMessage": null },
+    { "agentName": "SecurityAgent", "detectorType": "LLM", "status": "RUNNING",
+      "attemptCount": 1, "durationMs": null,
+      "promptTokens": null, "completionTokens": null,
+      "errorCode": null, "errorMessage": null }
   ]
 }
 ```
+
+**完成响应（`stage` = `DONE`）：**
+
+```json
+{
+  "taskId": 21,
+  "stage": "DONE",
+  "durationMs": 18420,
+  "agents": [
+    {
+      "agentName": "BugAgent",
+      "detectorType": "LLM",
+      "status": "SUCCESS",
+      "attemptCount": 1,
+      "durationMs": 15230,
+      "promptTokens": 5230,
+      "completionTokens": 812,
+      "errorCode": null,
+      "errorMessage": null,
+      "rawResult": "[{\"line\":42,...}]"
+    }
+  ]
+}
+```
+
+**失败响应（`stage` = `FAILED`）：**
+
+```json
+{
+  "taskId": 21,
+  "stage": "FAILED",
+  "errorCode": "ALL_AGENTS_FAILED",
+  "errorMessage": "全部 4 个 Agent 执行失败",
+  "durationMs": 121000,
+  "agents": [ ]
+}
+```
+
+**约定：**
+- `rawResult` 为 Agent 的**原始模型输出**，Java 侧据此做解析、校验、归一化、证据核验、去重、冲突标记（融合在 Java 侧）；
+- **Python 不做融合、不写库、不回调**；
+- `rawResult` **不得包含 API Key**；
+- Java 轮询超过 `TASK_TIMEOUT_SECONDS` 未见 `DONE`/`FAILED` 时，将任务置为 `FAILED`（`error_code=TASK_TIMEOUT`）。
 
 #### POST /internal/reviews/{taskId}/cancel
 
@@ -740,99 +792,22 @@
 
 > **不返回 `apiKey`。**
 
-### 4.2 Python → Java 回调
+### 4.2 回调接口（已废弃）
 
-**统一请求头：** `X-Shared-Secret: <AI_SERVICE_SHARED_SECRET>`
-
-**幂等约定：** 每个回调带 `seq`（任务内递增序号）。Java 侧对 `taskId + seq + 回调类型` 去重，重复回调直接返回成功。
-
-#### POST /internal/callbacks/task-status
-
-```json
-{
-  "taskId": 21,
-  "seq": 1,
-  "status": "REVIEWING",
-  "startedAt": "2026-12-13T16:45:01+08:00",
-  "message": "预处理完成，共 18 个 Java 文件"
-}
-```
-
-#### POST /internal/callbacks/agent-status
-
-```json
-{
-  "taskId": 21,
-  "seq": 2,
-  "agentName": "BugAgent",
-  "detectorType": "LLM",
-  "status": "SUCCESS",
-  "attemptCount": 1,
-  "durationMs": 15230,
-  "promptTokens": 5230,
-  "completionTokens": 812,
-  "errorCode": null,
-  "errorMessage": null,
-  "rawResult": "[{\"line\":42,...}]"
-}
-```
-
-**约定：** `rawResult` 存原始模型输出，用于追溯；**不得包含 API Key**。
-
-#### POST /internal/callbacks/result
-
-```json
-{
-  "taskId": 21,
-  "seq": 8,
-  "status": "COMPLETED",
-  "durationMs": 18420,
-  "issues": [
-    {
-      "filePath": "src/main/java/com/demo/OrderService.java",
-      "startLine": 42,
-      "endLine": 45,
-      "category": "SECURITY",
-      "severity": "CRITICAL",
-      "title": "SQL 字符串拼接导致注入风险",
-      "description": "...",
-      "evidence": "String sql = \"SELECT ...\" + orderId;",
-      "suggestion": "使用 PreparedStatement",
-      "confidence": 0.85,
-      "verifyFlag": "VERIFIED",
-      "conflictFlag": 0,
-      "ruleId": null,
-      "sources": [
-        { "agentName": "SecurityAgent", "rawIssueJson": "{...}" }
-      ]
-    }
-  ],
-  "report": {
-    "conclusion": "WARN",
-    "summary": "...",
-    "coverageNote": null,
-    "statistics": { "total": 14, "bySeverity": {}, "byCategory": {}, "byAgent": {} },
-    "contentMd": "# 评审报告\n..."
-  },
-  "droppedCount": 2,
-  "mergedCount": 3
-}
-```
-
-**失败回调（任务无法完成）：**
-
-```json
-{
-  "taskId": 21,
-  "seq": 8,
-  "status": "FAILED",
-  "errorCode": "ALL_AGENTS_FAILED",
-  "errorMessage": "全部 4 个 Agent 执行失败",
-  "durationMs": 121000
-}
-```
-
-**回调响应：** `{ "code": 0, "message": "ok" }`；失败时 Python 侧按 1s / 2s / 4s 指数退避重试 3 次。
+> **【架构调整】** 融合逻辑移到 Java 侧后，**Python 不再回调 Java**。
+>
+> 原设计的三个回调接口（`/internal/callbacks/task-status`、`/agent-status`、`/result`）**全部废弃**，原因：
+>
+> | 取消的复杂度 | 说明 |
+> |---|---|
+> | 回调幂等（`seq` 去重） | 不需要——轮询是拉模式 |
+> | 回调重试（指数退避 3 次） | 不需要 |
+> | 回调失败补偿 | 不需要 |
+> | 跨服务写库 | 不需要——只有 Java 写数据库 |
+>
+> **现行方案：** Java 轮询 `GET /internal/reviews/{taskId}`（§4.1），取回各 Agent 的 `rawResult` 后，**在 Java 侧完成解析、校验、归一化、证据核验、去重、冲突标记与报告生成**，再落库。
+>
+> 详见 [`01-技术可行性与详细设计.md`](01-技术可行性与详细设计.md) §8、§9.5。
 
 ---
 
@@ -850,8 +825,7 @@
 | `/api/reports/*` | FR-59—FR-66 |
 | `/api/dashboard/*` | FR-67—FR-71 |
 | `/api/admin/*` | FR-07、FR-29、FR-72、FR-73、U-02 |
-| `/internal/reviews*` | NFR-21、AD-04 |
-| `/internal/callbacks/*` | DP-01 状态同步 |
+| `/internal/reviews*` | NFR-21、AD-04、DP-01 状态同步（Java 轮询） |
 
 ---
 
@@ -863,4 +837,4 @@
 | 向后兼容 | 已发布接口不删字段、不改字段语义；新增字段须可选 |
 | 错误码不复用 | 废弃的错误码不再分配给新含义 |
 | 同步更新 | 实现与本文不一致时，必须在阶段验收前修正其中一方 |
-| 敏感信息 | 任何接口响应与回调内容都不得包含密钥、密码、连接串口令 |
+| 敏感信息 | 任何接口响应与服务间通信内容都不得包含密钥、密码、连接串口令 |

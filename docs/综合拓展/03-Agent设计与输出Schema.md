@@ -47,13 +47,26 @@ Manager（融合：解析→校验→归一化→证据→去重→冲突→报�
 ### 1.3 Agent 与检测器的关系
 
 ```text
-Agent = 角色配置（名称、审查范围、提示词、规则集）+ Detector
+Agent = 角色配置（名称、审查范围、提示词、输出 Schema）+ Detector
 Detector = 实际产出 RawIssue 的组件
-   ├── RuleDetector  ← 规则模式
-   └── LlmDetector   ← AI 模式
+   ├── PmdDetector / CheckstyleDetector  ← 规则模式（Java 本地执行）
+   └── LlmDetector（AiDetector）          ← AI 模式（调用 Python 服务）
 ```
 
-**模式只决定用哪个 Detector，不改变 Agent 角色、输出 Schema 与下游链路**（见 `01-技术可行性与详细设计.md` §4.3）。
+**模式只决定用哪个 Detector，不改变 Agent 角色、输出 Schema 与下游链路**（见 `01-技术可行性与详细设计.md` §5.3）。
+
+### 1.4 融合逻辑在 Java 侧
+
+> **【架构调整】** `ManagerAgent` 的职责（解析、校验、归一化、证据核验、去重、冲突标记、报告生成）**已从 Python 移到 Java 业务后端**。
+
+| 项 | 归属 |
+|---|---|
+| 多 Agent 并行调度、模型调用、产出 `rawResult` | **Python AI 服务** |
+| 解析、校验、归一化、证据核验、去重、冲突标记、报告生成、落库 | **Java 业务后端** |
+
+**理由：** PMD/Checkstyle 只能在 Java 侧跑；融合只保留一份实现，避免两种模式各写一套；消除 Python→Java 回调链路。
+
+本文 §6 的解析与校验规范**在 Java 侧实现**（Jackson），Python 侧只用 **Pydantic** 做输出结构校验。
 
 ---
 
@@ -366,122 +379,82 @@ INFO：改进建议
 
 ---
 
-## 5. 规则检测器设计
+## 5. 规则模式：PMD + Checkstyle
 
-### 5.1 规则接口
+> **【U-03 禁止重复造轮子】** 原设计的 30 条手写正则规则（`R-BUG-01` … `R-QLT-08`）与 L2 `javalang` AST 规则**全部废弃**，改用成熟静态分析引擎。
+>
+> **理由：** 官方规则集由社区维护、覆盖更全、误报率远低于自研正则；自研规则需要自行承担规则质量与维护成本。
 
-```python
-class Rule(Protocol):
-    rule_id: str          # 如 "R-SEC-01"
-    agent: str            # 归属 Agent
-    severity: str         # CRITICAL/HIGH/MEDIUM/LOW/INFO
-    title: str            # 问题标题
-    description: str      # 问题说明
-    suggestion: str       # 修改建议
+### 5.1 引擎选型
 
-    def match(self, ctx: CodeContext) -> List[RawIssue]:
-        """返回命中列表，每条含精确行号与命中行原文"""
-```
-
-**规则输出要求：**
-- 必须给出**精确行号**；
-- `evidence` 为命中行的原文（逐字）；
-- `confidence` 固定为 `1.00`；
-- `rule_id` 写入 `review_issue.rule_id`，便于追溯与统计。
-
-### 5.2 L1 文本规则清单
-
-#### BugAgent
-
-| 规则 ID | 检测内容 | 严重程度 | 实现要点 |
+| 引擎 | 坐标 | 用途 | 版本约束 |
 |---|---|---|---|
-| `R-BUG-01` | 空 catch 块 | HIGH | 匹配 `catch\s*\([^)]*\)\s*\{\s*\}` |
-| `R-BUG-02` | `x.equals(null)` | MEDIUM | 匹配 `\.equals\(\s*null\s*\)` |
-| `R-BUG-03` | 参数可能为 null 未判空即调用 | MEDIUM | 启发式：方法首行对参数直接 `.` 调用，且方法体内无 `!= null` / `== null` 判断 |
-| `R-BUG-04` | `finally` 中含 `return` | HIGH | 匹配 `finally\s*\{[^}]*return` |
-| `R-BUG-05` | 整数除法未判零 | MEDIUM | 匹配除法且同一方法内无除数判零 |
-| `R-BUG-06` | 资源未用 try-with-resources | MEDIUM | 匹配 `new (FileInputStream|FileOutputStream|BufferedReader|Connection)` 且所在方法无 `try\s*\(` |
-| `R-BUG-07` | 捕获 `Throwable` | MEDIUM | 匹配 `catch\s*\(\s*Throwable` |
-| `R-BUG-08` | `printStackTrace()` | LOW | 匹配 `\.printStackTrace\(\)` |
+| **PMD** | `net.sourceforge.pmd:pmd-java` | Bug / Security / Performance / 最佳实践 | **≥ 7.30.0**（安全约束见 §5.5） |
+| **Checkstyle** | `com.puppycrawl.tools:checkstyle` | 命名、风格、复杂度 | 14.x（需 JRE 21+） |
+| **PMD CPD** | 随 `pmd-java` | 跨文件重复代码检测 | 同 PMD |
 
-#### SecurityAgent
+> **SpotBugs 不适用：** 它分析 `.class` 字节码，而系统**不编译用户上传代码**（NFR-12）。PMD 与 Checkstyle 是源码级分析，可用。
 
-| 规则 ID | 检测内容 | 严重程度 | 实现要点 |
+### 5.2 规则集到 Agent 的映射
+
+| Agent | 引擎 | 规则集 | 覆盖内容 |
 |---|---|---|---|
-| `R-SEC-01` | SQL 字符串拼接 | CRITICAL | 匹配 `(SELECT|INSERT|UPDATE|DELETE)\b.*"\s*\+\s*\w+`（忽略大小写） |
-| `R-SEC-02` | 硬编码凭据 | CRITICAL | 变量名含 `password`/`secret`/`token`/`apiKey` 且赋字符串字面量 |
-| `R-SEC-03` | 命令执行拼接 | CRITICAL | 匹配 `(Runtime\.getRuntime\(\)\.exec|ProcessBuilder)` 且含 `+` 拼接 |
-| `R-SEC-04` | 日志打印敏感字段 | HIGH | 匹配 `(log|logger)\.(info|debug|warn|error)\(.*(password|secret|token|idCard)` |
-| `R-SEC-05` | 弱哈希算法 | HIGH | 匹配 `MessageDigest\.getInstance\(\s*"(MD5|SHA-1|SHA1)"` |
-| `R-SEC-06` | 反射绕过访问控制 | MEDIUM | 匹配 `\.setAccessible\(\s*true\s*\)` |
-| `R-SEC-07` | 路径拼接未校验 | HIGH | 匹配 `new File\(.*\+.*\)` 且方法内无 `normalize` / `startsWith` 校验 |
-| `R-SEC-08` | 随机数使用 `Math.random` 做安全用途 | MEDIUM | 匹配 `Math\.random\(\)` 且上下文含 `token`/`salt`/`nonce` |
+| `BugAgent` | PMD | `category/java/errorprone.xml` | 空指针、边界、异常处理、资源泄漏、逻辑错误 |
+| `SecurityAgent` | PMD | `category/java/security.xml` | 注入、硬编码凭据、弱加密、不安全 API |
+| `PerformanceAgent` | PMD | `category/java/performance.xml` | 低效循环、字符串拼接、集合使用、重复计算 |
+| `QualityAgent` | PMD + Checkstyle | `category/java/bestpractices.xml`、`codestyle.xml` + Checkstyle `google_checks.xml` | 命名、复杂度、耦合、风格 |
+| 重复代码 | PMD CPD | Copy/Paste Detector | 跨文件重复代码块（FR-33） |
 
-#### PerformanceAgent
+**分流约定：** 每条规则归属**唯一** Agent，避免同一问题被多个 Agent 重复报告（后续还有去重兜底）。
 
-| 规则 ID | 检测内容 | 严重程度 | 实现要点 |
-|---|---|---|---|
-| `R-PERF-01` | 循环内字符串拼接 | MEDIUM | `for`/`while` 块内出现 `String` 变量 `+=` |
-| `R-PERF-02` | 循环内数据库操作 | HIGH | 循环块内出现 `Mapper` / `Repository` / `Dao` 调用 |
-| `R-PERF-03` | 循环内创建集合 | LOW | 循环块内出现 `new (ArrayList|HashMap|HashSet)` |
-| `R-PERF-04` | 循环内 I/O 操作 | HIGH | 循环块内出现 `FileInputStream` / `FileOutputStream` / `Socket` |
-| `R-PERF-05` | 集合未指定初始容量 | LOW | 匹配 `new (ArrayList|HashMap)\(\s*\)` 且在同一方法内被高频使用（启发式） |
-| `R-PERF-06` | 字符串拼接未用 StringBuilder | LOW | 方法内出现 3 次以上 `+` 拼接字符串 |
+### 5.3 严重程度映射
 
-#### QualityAgent
-
-| 规则 ID | 检测内容 | 严重程度 | 实现要点 |
-|---|---|---|---|
-| `R-QLT-01` | 方法超过 80 行 | MEDIUM | 统计方法起止行 |
-| `R-QLT-02` | 方法参数超过 5 个 | LOW | 统计参数列表 |
-| `R-QLT-03` | 类超过 800 行 | LOW | 统计类范围 |
-| `R-QLT-04` | 魔法数字 | LOW | 条件表达式中出现的整数字面量（排除 0、1、-1） |
-| `R-QLT-05` | 注释掉的代码块 | INFO | 连续 3 行以上 `//` 且内容形似代码 |
-| `R-QLT-06` | 命名不规范 | LOW | 方法名首字母大写、类名首字母小写、变量名含下划线 |
-| `R-QLT-07` | 嵌套深度超过 4 层 | MEDIUM | 统计大括号嵌套 |
-| `R-QLT-08` | 缺少类注释 | INFO | 类声明前无 `/**` 或 `//` 注释 |
-
-### 5.3 L2 AST 规则（可选）
-
-**依赖：** `javalang`（纯 Python，无 JVM 依赖）
-
-| 规则 ID | 检测内容 | 严重程度 | AST 节点 |
-|---|---|---|---|
-| `R-AST-01` | 方法未声明抛出但内部有未捕获受检异常 | HIGH | `MethodDeclaration` + `Throw` |
-| `R-AST-02` | 重写 `equals` 未重写 `hashCode` | MEDIUM | `MethodDeclaration` 名称比对 |
-| `R-AST-03` | `switch` 缺少 `default` 分支 | LOW | `SwitchStatement` |
-| `R-AST-04` | 字段声明为 `public` 非 `final` | LOW | `FieldDeclaration` |
-| `R-AST-05` | 方法重载超过 5 个 | INFO | 同名方法计数 |
-
-**降级策略（必做）：**
-
-```python
-try:
-    tree = javalang.parse.parse(content)
-    issues = ast_rules.match(tree, ctx)
-except Exception as e:
-    log.warn(f"AST 解析失败，降级为 L1 文本规则：{type(e).__name__}")
-    issues = l1_rules.match(ctx)
-```
-
-**已知限制：** `javalang` 仅支持 Java 8 语法。遇到 `var`、`record`、switch 表达式、文本块等 Java 9+ 语法时解析失败，自动降级到 L1。
-
-> **【重要】** 降级不视为错误，但须在 `task_log` 记录，并在报告中统计降级文件数。
-
-### 5.4 规则误报控制
-
-| 措施 | 说明 |
+| PMD priority | severity |
 |---|---|
-| 排除注释行 | 匹配前剔除 `//` 与 `/* */` 内容（`R-QLT-05` 除外） |
-| 排除字符串字面量 | 避免把字符串中的 SQL 关键字误判为拼接 |
-| 上下文校验 | 部分规则需检查同一方法内的补偿逻辑（如判空、判零） |
-| 规则白名单 | 支持在配置中禁用特定规则（阶段 5 评估） |
+| 1 | `CRITICAL` |
+| 2 | `HIGH` |
+| 3 | `MEDIUM` |
+| 4 | `LOW` |
+| 5 | `INFO` |
 
-> **【重要】** 规则集是**第一版初始集**，未经过样本验证。阶段 6 必须用标注样本测误报率并调整。报告中须如实给出误报率数据，不得宣称"规则准确率高"。
+Checkstyle 告警按 `severity` 属性映射（`error` → `HIGH`、`warning` → `MEDIUM`、`info` → `INFO`）。
 
----
+### 5.4 输出字段来源
+
+PMD 与 Checkstyle 的告警均带**文件名、行号、规则名、消息**，字段映射如下：
+
+| `review_issue` 字段 | 来源 |
+|---|---|
+| `file_path` | 告警文件名（转为提交内相对路径） |
+| `start_line` / `end_line` | 告警行号区间 |
+| `title` | 规则名 + 简短消息 |
+| `description` | 告警消息全文 |
+| `evidence` | **Java 按行号读取源文件原文**（天然可核验） |
+| `suggestion` | PMD 规则的 `externalInfoUrl` 或内置修复建议（无则留空） |
+| `rule_id` | PMD/Checkstyle 规则名，如 `NullAssignment`、`EmptyCatchBlock` |
+| `confidence` | 固定 `1.00`（规则命中是确定性的） |
+| `verify_flag` | `VERIFIED`（行号与原文由引擎直接给出） |
+
+### 5.5 安全与质量约束
+
+| 约束 | 说明 |
+|---|---|
+| **PMD 必须 ≥ 7.30.0** | 7.30.0 修复 **GHSA-p8c4-pmh9-36vf**：7.0.0—7.29.0 的 `UnnecessaryImport`、`AvoidUsingHardCodedIP`、`VfUnescapeEl` 等规则在超长输入上正则栈溢出，会中断整个分析。**不得使用 ≤7.29.0** |
+| 规则集裁剪 | 官方规则集偏全，全开会产生大量低价值告警。排除纯格式类（缩进、空行），只保留有评审价值的规则 |
+| 白名单可配 | 支持在 `sys_config.pmd_excluded_rules` 中禁用特定规则 |
+| 误报必须实测 | **不得宣称"使用成熟引擎所以准确率高"**。阶段 6 必须用标注样本测误报率并据此裁剪，报告中如实给出数据 |
+| API 用法以官方文档为准 | PMD 7.x 用 `PmdAnalysis`；Checkstyle 用 `Checker` + `ConfigurationLoader` + `AuditListener`。**本阶段未编写验证代码，不做 API 细节断言**，阶段 3 编码时核对 |
+
+### 5.6 规则模式不经过 Python
+
+规则模式在 **Java 后端本地执行**（PMD/Checkstyle 是 Java 库），不调用 Python AI 服务。产出 `RawIssue` 后进入与 AI 模式**同一套** Java 融合链路（§6）。
+
 
 ## 6. 解析与校验规范
+
+> **【实现位置】** 本节全部逻辑**在 Java 业务后端实现**（`com.agentreview.fusion` 包）。
+>
+> 下面用 Python 伪代码描述算法，**仅作逻辑说明**，不是实现代码。Java 侧用 **Jackson**（Spring Boot 内置）解析 JSON；Python 侧只用 **Pydantic**（`models/issue.py`）做输出结构校验，不重复实现本节逻辑。
 
 ### 6.1 解析流程
 
@@ -740,7 +713,7 @@ class MockLlmClient:
 | 状态记录 | FR-37 |
 | 失败处理 | FR-38 |
 | 置信度管理 | FR-41 |
-| `RuleDetector` | U-02 规则模式 |
+| `PmdDetector` / `CheckstyleDetector` | U-02 规则模式 |
 | `LlmDetector` | U-02 AI 模式 |
 | 解析与校验 | NFR-16 |
 | 证据核验 | NFR-17 |
