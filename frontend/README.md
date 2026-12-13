@@ -1,6 +1,25 @@
-# frontend —— Vue 3 前端
+# AgentReview 前端
 
-> **状态：** 未开始。后端全部完成并通过测试后（阶段 7）开始开发。
+Vue 3、Vite、Element Plus、Axios 和 Vue Router。前端通过同源 `/api` 访问 Java 后端，AI 模式由 Java 转发给 Python 服务。
+
+## 启动
+
+先按[项目说明](../README.md)启动 Java 后端和 MySQL。使用 AI 模式时，再启动 Python 服务并配置模型环境变量。
+
+```powershell
+npm ci
+npm run dev
+```
+
+访问 Vite 输出的本地地址，注册测试账号即可进入工作台。开发和本地预览默认代理到 `http://127.0.0.1:8080`。后端使用其他端口时，可在启动前设置 `AGENTREVIEW_API_TARGET`。
+
+```powershell
+$env:AGENTREVIEW_API_TARGET = 'http://127.0.0.1:8080'
+npm run build
+npm run preview
+```
+
+生产构建输出到 `dist/`。部署时将 `/api/*` 转发到 Java，使其他前端路由回退到 `index.html`，以支持直接打开和刷新详情页。
 
 ## 职责
 
@@ -15,12 +34,21 @@
 | 发起评审 | 代码上传（ZIP / 文件 / 片段）、评审配置、发起任务 | FR-15—FR-29、FR-42 |
 | 任务中心 | 任务列表、进度、Agent 执行状态、失败信息、取消、重试、日志 | FR-43—FR-50 |
 | 评审结果 | 问题列表、详情、文件行号定位、筛选、状态反馈 | FR-51—FR-58 |
-| 报告与历史 | 报告概览与详情、Markdown/PDF 导出、历史报告 | FR-59—FR-66 |
-| 系统设置 | 个人资料、修改密码、模型配置（管理员）、运行日志（管理员） | FR-05、FR-06、FR-29、FR-72、FR-73 |
+| 报告与历史 | 报告概览与详情、Markdown 导出、历史报告 | FR-59—FR-65 |
+| 系统设置 | 个人资料、修改密码、评审模式可用性、管理员模型配置查询 | FR-05、FR-06、FR-29、FR-72 |
 
-## 技术栈
+## 浏览器验收
 
-Vue 3 + Vite + Element Plus + Axios + Vue Router
+以独立的测试数据库运行后端，再安装 Chromium 并运行 Playwright。测试会创建账号和项目记录。
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+如果本机已经安装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge`。配置真实 GLM 且启动 Python 后，设置 `AGENTREVIEW_TEST_AI=1` 来额外执行真实 AI 的取消与重试测试。
+
+当前后端支持 Markdown 导出和只读模型查询。PDF 导出、报告对比、模型配置写入与系统级日志界面留待相关后端能力补齐。任务日志已在任务中心提供。
 
 ## 约定
 
@@ -29,4 +57,4 @@ Vue 3 + Vite + Element Plus + Axios + Vue Router
 - 任务状态用轮询获取（间隔不小于 1 秒），不使用 WebSocket
 - 报告需展示评审覆盖范围说明（部分 Agent 失败时显著提示）
 - 低置信度与证据不可验证的问题需有"待人工确认"标识
-- 不在前端存储或展示任何密钥
+- 登录令牌保存在当前浏览器标签页的会话存储，退出或登录失效时清除。模型密钥由服务端环境变量提供。
