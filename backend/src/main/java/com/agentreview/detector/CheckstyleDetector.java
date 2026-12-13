@@ -10,6 +10,7 @@ import com.puppycrawl.tools.checkstyle.api.Configuration;
 import com.puppycrawl.tools.checkstyle.api.SeverityLevel;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +23,8 @@ import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
+import org.xml.sax.InputSource;
 
 /**
  * 基于 Checkstyle 的风格检测器。
@@ -93,9 +96,7 @@ public class CheckstyleDetector implements Detector {
                 return List.of();
             }
 
-            Properties props = new Properties();
-            Configuration configuration = ConfigurationLoader.loadConfiguration(
-                    configResource, new PropertiesExpander(props));
+            Configuration configuration = loadConfiguration();
 
             Collector collector = new Collector(byPath, byName);
             Checker checker = new Checker();
@@ -136,6 +137,19 @@ public class CheckstyleDetector implements Detector {
         }
 
         return issues;
+    }
+
+    private Configuration loadConfiguration() throws IOException, CheckstyleException {
+        PropertiesExpander properties = new PropertiesExpander(new Properties());
+        ClassPathResource resource = new ClassPathResource(configResource, CheckstyleDetector.class.getClassLoader());
+        if (!resource.exists()) {
+            return ConfigurationLoader.loadConfiguration(configResource, properties);
+        }
+        // Read the stream directly so a Spring Boot nested resource URL also works.
+        try (InputStream stream = resource.getInputStream()) {
+            return ConfigurationLoader.loadConfiguration(new InputSource(stream), properties,
+                    ConfigurationLoader.IgnoredModulesOptions.EXECUTE);
+        }
     }
 
     /**
