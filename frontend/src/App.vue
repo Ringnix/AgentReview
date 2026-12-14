@@ -110,7 +110,7 @@ async function logout() {
   <Transition name="surface-reveal">
   <div v-if="notice" class="review-notice" :class="notice.kind === 'alert' ? 'warning-text' : 'inline-note'" :role="notice.kind">{{ notice.text }}</div>
   </Transition>
-  <ReviewDialog :model-value="!!confirmation" :title="displayedConfirmation?.title" :destructive="displayedConfirmation?.options.destructive" @update:model-value="settleConfirmation(false)">
+  <ReviewDialog :model-value="!!confirmation" :title="displayedConfirmation?.title" :origin="displayedConfirmation?.options.origin" :destructive="displayedConfirmation?.options.destructive" @update:model-value="settleConfirmation(false)">
     <p>{{ displayedConfirmation?.message }}</p>
     <div class="actions form-actions">
       <button class="button button-outline" @click="settleConfirmation(false)">{{ displayedConfirmation?.options.cancelButtonText || '取消' }}</button>

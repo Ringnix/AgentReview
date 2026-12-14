@@ -98,10 +98,10 @@ watch(data, task => {
 })
 onScopeDispose(stopPoll)
 
-async function changeTask(operation, agentNames = retryAgents.value, aggregateOnly = false, target = '') {
+async function changeTask(operation, agentNames = retryAgents.value, aggregateOnly = false, target = '', origin) {
   if (action.value) return
   if (operation === 'cancel') {
-    try { await ElMessageBox.confirm('停止当前评审并保留任务记录？', '取消评审', { type: 'warning', confirmButtonText: '取消评审', cancelButtonText: '继续评审' }) }
+    try { await ElMessageBox.confirm('停止当前评审并保留任务记录？', '取消评审', { type: 'warning', origin, confirmButtonText: '取消评审', cancelButtonText: '继续评审' }) }
     catch { return }
   }
   const id = currentId()
@@ -157,7 +157,7 @@ async function changeTask(operation, agentNames = retryAgents.value, aggregateOn
             <div class="actions">
               <RouterLink v-if="data.status === 'COMPLETED'" :to="`/results/${data.taskId}`" class="button button-primary"><ListChecks :size="16" /> 查看问题</RouterLink>
               <RouterLink v-if="data.status === 'COMPLETED'" :to="`/reports/${data.taskId}`" class="button button-outline"><FileCheck2 :size="16" /> 查看报告</RouterLink>
-              <button v-if="['PENDING', 'PREPROCESSING', 'REVIEWING'].includes(data.status)" class="button button-outline" :disabled="!!action" @click="changeTask('cancel')"><LoadingLabel :busy="action === 'cancel'" pending-text="正在取消评审…"><Square :size="15" /> 取消评审</LoadingLabel></button>
+              <button v-if="['PENDING', 'PREPROCESSING', 'REVIEWING'].includes(data.status)" class="button button-outline" :disabled="!!action" @click="changeTask('cancel', undefined, false, '', $event.currentTarget.getBoundingClientRect())"><LoadingLabel :busy="action === 'cancel'" pending-text="正在取消评审…"><Square :size="15" /> 取消评审</LoadingLabel></button>
               <button v-if="data.status === 'FAILED' && data.agents.length && data.agents.every(agent => agent.status === 'SUCCESS')" class="button button-outline" :disabled="!!action" @click="changeTask('retry', [], true, 'summary')"><LoadingLabel :busy="actionTarget === 'summary'" pending-text="正在重新排队…">重试汇总</LoadingLabel></button>
               <button v-if="['FAILED', 'CANCELLED'].includes(data.status) || (data.status === 'COMPLETED' && data.agents.some(agent => agent.status === 'FAILED'))" class="button button-outline" :disabled="!!action" @click="changeTask('retry')"><LoadingLabel :busy="action === 'retry' && !actionTarget" pending-text="正在重新排队…"><RefreshCw :size="15" /> {{ retryAgents.length ? '重试选定维度' : '重试整个任务' }}</LoadingLabel></button>
             </div>

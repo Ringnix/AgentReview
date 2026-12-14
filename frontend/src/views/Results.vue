@@ -24,6 +24,7 @@ const filterPath = ref('')
 const filters = reactive({ severity: '', category: '', status: '', filePath: '' })
 const issueId = ref(null)
 const drawer = ref(false)
+const drawerOrigin = ref(null)
 const selectedStatus = ref('')
 const saving = ref(false)
 const fileId = ref(null)
@@ -58,9 +59,10 @@ watch(source.data, async value => {
   if (current && codePanel.value) codePanel.value.scrollTop = Math.max(0, current.offsetTop - 60)
 })
 
-function inspect(id) {
-  drawer.value = true
+function inspect(id, event) {
+  drawerOrigin.value = event.currentTarget.getBoundingClientRect()
   issueId.value = id
+  drawer.value = true
 }
 async function saveStatus() {
   if (!issueId.value) return
@@ -95,7 +97,7 @@ async function saveStatus() {
           <table class="data-table" v-if="taskId()">
             <thead><tr><th>问题</th><th>类别</th><th>严重程度</th><th>状态</th><th>证据</th></tr></thead>
             <tbody><tr v-for="item in data.records" :key="item.issueId" class="linked-table-row">
-              <td><button type="button" class="table-primary issue-row-button row-link" @click="inspect(item.issueId)">{{ item.title }}</button><code class="table-sub">{{ item.filePath }}:{{ item.startLine }}</code></td>
+              <td><button type="button" class="table-primary issue-row-button row-link" @click="inspect(item.issueId, $event)">{{ item.title }}</button><code class="table-sub">{{ item.filePath }}:{{ item.startLine }}</code></td>
               <td>{{ categories[item.category] || item.category }}</td><td><Pill :value="item.severity" :label="severities[item.severity]" /></td><td>{{ issueStatus[item.status] || item.status }}</td>
               <td><Pill v-if="needsReview(item)" value="WARNING" label="待人工确认" /><span v-else class="muted">已核验</span></td>
             </tr></tbody>
@@ -108,7 +110,7 @@ async function saveStatus() {
         <ReviewPagination v-if="data.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.total" />
       </section>
     </StateBlock>
-    <ReviewDialog v-model="drawer" title="问题详情" size="min(100vw, 720px)" @closed="issueId = null">
+    <ReviewDialog v-model="drawer" :origin="drawerOrigin" title="问题详情" size="min(100vw, 720px)" @closed="issueId = null">
       <StateBlock :error="issue.error.value" :busy="issue.pending.value && !issue.data.value" :refreshing="issue.pending.value && !!issue.data.value" @retry="issue.refresh">
         <div v-if="issue.data.value" class="issue-detail stack-form">
           <div class="actions"><Pill :value="issue.data.value.severity" :label="severities[issue.data.value.severity]" /><Pill v-if="needsReview(issue.data.value)" value="WARNING" label="待人工确认" /></div>

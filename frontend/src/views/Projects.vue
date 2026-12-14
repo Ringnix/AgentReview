@@ -22,6 +22,7 @@ const keyword = ref('')
 const editing = ref(false)
 const busy = ref(false)
 const dialog = ref(false)
+const dialogOrigin = ref(null)
 const formError = ref('')
 const selectedProjects = ref([])
 const batchBusy = ref('')
@@ -64,12 +65,12 @@ async function selectAllMatches() {
   finally { batchBusy.value = '' }
 }
 
-async function removeSelected() {
+async function removeSelected(event) {
   const ids = [...selectedProjects.value]
   if (batchBusy.value || !ids.length) return
   try {
     await ElMessageBox.confirm(`删除已选的 ${ids.length} 个项目？含评审记录的项目将保留。`, '批量删除项目', {
-      destructive: true, confirmButtonText: '删除', cancelButtonText: '取消',
+      destructive: true, origin: event.currentTarget.getBoundingClientRect(), confirmButtonText: '删除', cancelButtonText: '取消',
     })
   } catch { return }
   batchBusy.value = 'delete'
@@ -87,7 +88,8 @@ async function removeSelected() {
   } finally { batchBusy.value = '' }
 }
 
-function edit(project) {
+function edit(project, event) {
+  dialogOrigin.value = event.currentTarget.getBoundingClientRect()
   editing.value = Boolean(project)
   Object.keys(form).forEach(key => { form[key] = project?.[key] ?? '' })
   formError.value = ''
@@ -106,10 +108,10 @@ async function save() {
   } catch (failure) { formError.value = failure.message }
   finally { busy.value = false }
 }
-async function remove(project) {
+async function remove(project, event) {
   try {
     await ElMessageBox.confirm(`删除「${project.name}」？`, '删除项目', {
-      destructive: true, confirmButtonText: '删除', cancelButtonText: '取消',
+      destructive: true, origin: event.currentTarget.getBoundingClientRect(), confirmButtonText: '删除', cancelButtonText: '取消',
     })
   } catch { return }
   deleting.value = true
@@ -130,7 +132,7 @@ async function remove(project) {
         <h1>{{ data?.project?.name || (route.params.id ? '项目详情' : '项目管理') }}</h1>
         <p>{{ data?.project?.description || (route.params.id ? '查看项目资料和评审记录。' : '组织 Java 项目、代码提交与评审记录。') }}</p>
       </div>
-      <button v-if="!route.params.id" class="button button-primary" @click="edit()"><Plus :size="17" /> 新建项目</button>
+      <button v-if="!route.params.id" class="button button-primary" @click="edit(null, $event)"><Plus :size="17" /> 新建项目</button>
       <RouterLink v-else-if="data?.project" class="button button-primary" :to="{ name: 'review', query: { projectId: data.project.id } }"><Plus :size="17" /> 评审此项目</RouterLink>
     </header>
     <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
@@ -140,12 +142,14 @@ async function remove(project) {
             <SearchField v-model="search" type="search" aria-label="搜索项目" placeholder="按项目名称搜索" submit-label="搜索" />
             <button v-if="data.list.total > data.list.records.length && data.list.total > 10" type="button" class="button button-outline"
               :disabled="!!batchBusy" @click="selectAllMatches"><LoadingLabel :busy="batchBusy === 'select'" pending-text="正在选择项目…">选择全部匹配项目</LoadingLabel></button>
-            <LoadingLabel v-if="data.list.records.length || selectedProjects.length" :busy="batchBusy === 'delete'" pending-text="正在删除项目…">
-              <ProjectActionButton destructive :label="`批量删除（${selectedProjects.length}）`"
-                :disabled="!selectedProjects.length || !!batchBusy" @click="removeSelected" />
-            </LoadingLabel>
+            <div v-if="data.list.records.length || selectedProjects.length" class="project-batch-action">
+              <LoadingLabel :busy="batchBusy === 'delete'" pending-text="正在删除项目…">
+                <ProjectActionButton destructive :label="`批量删除（${selectedProjects.length}）`"
+                  :disabled="!selectedProjects.length || !!batchBusy" @click="removeSelected" />
+              </LoadingLabel>
+            </div>
           </form>
-          <StateBlock v-if="!data.list.records.length" empty :message="keyword ? '没有符合条件的项目' : '还没有代码项目'"><template #empty><button v-if="!keyword" class="text-button" @click="edit()">创建项目</button></template></StateBlock>
+          <StateBlock v-if="!data.list.records.length" empty :message="keyword ? '没有符合条件的项目' : '还没有代码项目'"><template #empty><button v-if="!keyword" class="text-button" @click="edit(null, $event)">创建项目</button></template></StateBlock>
           <div v-else class="table-scroll" tabindex="0" role="region" aria-label="项目列表">
             <table class="data-table">
               <thead><tr><th class="row-selection-cell"><input type="checkbox" aria-label="全选本页项目" title="全选本页项目" :disabled="!!batchBusy"
@@ -167,8 +171,8 @@ async function remove(project) {
           <div class="panel-heading">
             <h2>项目资料</h2>
             <div class="actions project-actions">
-              <ProjectActionButton @click="edit(data.project)" />
-              <LoadingLabel :busy="deleting" pending-text="正在删除项目…"><ProjectActionButton destructive @click="remove(data.project)" /></LoadingLabel>
+              <ProjectActionButton @click="edit(data.project, $event)" />
+              <LoadingLabel :busy="deleting" pending-text="正在删除项目…"><ProjectActionButton destructive @click="remove(data.project, $event)" /></LoadingLabel>
             </div>
           </div>
           <dl class="facts"><div><dt>仓库地址</dt><dd>{{ data.project.repoUrl || '—' }}</dd></div><div><dt>分支</dt><dd>{{ data.project.branch || '—' }}</dd></div><div><dt>创建时间</dt><dd>{{ dateTime(data.project.createdAt) }}</dd></div></dl>
@@ -182,7 +186,7 @@ async function remove(project) {
       </div>
     </StateBlock>
 
-    <ReviewDialog v-model="dialog" :title="editing ? '编辑项目' : '新建项目'" width="min(92vw, 500px)" :close-on-click-modal="!busy">
+    <ReviewDialog v-model="dialog" :origin="dialogOrigin" :title="editing ? '编辑项目' : '新建项目'" width="min(92vw, 500px)" :close-on-click-modal="!busy">
       <form class="stack-form" @submit.prevent="save">
         <label>项目名称<input v-model="form.name" required maxlength="100" placeholder="例如 订单服务"></label>
         <label>项目说明<textarea v-model="form.description" maxlength="500" rows="3" placeholder="简要说明项目用途"></textarea></label>
@@ -197,6 +201,12 @@ async function remove(project) {
 
 <style scoped>
 .project-toolbar { --project-action-height: var(--search-control-height); }
+.project-batch-action {
+  display: flex;
+  align-items: center;
+  min-height: var(--search-control-height);
+  margin-inline-start: auto;
+}
 .project-toolbar > .button { min-height: var(--search-control-height); }
 .project-actions { flex-wrap: nowrap; }
 </style>

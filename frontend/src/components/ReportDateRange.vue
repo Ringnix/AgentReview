@@ -35,9 +35,12 @@ async function open() {
   choosingEnd.value = Boolean(from.value && !to.value)
   panel.value.showPopover({ source: trigger.value })
   const rect = trigger.value.getBoundingClientRect()
-  panel.value.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - panel.value.offsetWidth - 8)) + 'px'
-  panel.value.style.top = (innerHeight - rect.bottom > panel.value.offsetHeight + 10
-    ? rect.bottom + 6 : Math.max(8, rect.top - panel.value.offsetHeight - 6)) + 'px'
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - panel.value.offsetWidth - 8))
+  const above = innerHeight - rect.bottom <= panel.value.offsetHeight + 10
+  panel.value.style.left = left + 'px'
+  panel.value.style.top = (above ? Math.max(8, rect.top - panel.value.offsetHeight - 6) : rect.bottom + 6) + 'px'
+  panel.value.dataset.placement = above ? 'above' : 'below'
+  panel.value.style.setProperty('--calendar-origin-x', (rect.left + rect.width / 2 - left) + 'px')
   await nextTick()
   panel.value.querySelector(`[data-day="${from.value || today}"]`)?.focus({ preventScroll: true })
 }
@@ -112,13 +115,16 @@ function clear() {
 .calendar-panel { position: fixed; inset: auto; margin: 0; width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 13px; color: var(--ink-1); background: var(--bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 32px var(--focus-ring); }
 .calendar-panel {
   opacity: 0;
-  transform: translateY(-5px) scale(.98);
+  transform: translateY(var(--calendar-offset, -5px)) scale(.98);
+  transform-origin: var(--calendar-origin-x, 50%) var(--calendar-origin-y, top);
   transition: opacity .18s ease, transform .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
 }
+.calendar-panel[data-placement="above"] { --calendar-offset: 5px; --calendar-origin-y: bottom; }
 .calendar-panel:popover-open { opacity: 1; transform: none; }
 .calendar-panel:not(:popover-open) { pointer-events: none; }
 @starting-style {
-  .calendar-panel:popover-open { opacity: 0; transform: translateY(-5px) scale(.98); }
+  .calendar-panel[data-placement="above"] { --calendar-offset: 5px; --calendar-origin-y: bottom; }
+.calendar-panel:popover-open { opacity: 0; transform: translateY(var(--calendar-offset, -5px)) scale(.98); }
 }
 .calendar-heading, .calendar-footer { display: flex; align-items: center; justify-content: space-between; }
 .calendar-heading { margin-bottom: 7px; }
