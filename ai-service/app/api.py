@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
 from loguru import logger
+from pydantic import SecretStr
 
 from app.config import Settings
 from app.models import HealthResponse, ReviewRequest, SubmitResponse, TaskStatus
@@ -52,13 +53,16 @@ def health() -> HealthResponse:
 @router.post("/reviews", response_model=SubmitResponse)
 def submit(request: ReviewRequest,
            background: BackgroundTasks,
-           x_shared_secret: str | None = Header(default=None)) -> SubmitResponse:
+           x_shared_secret: str | None = Header(default=None),
+           x_review_api_key: str | None = Header(default=None)) -> SubmitResponse:
     """提交评审任务，立即返回；实际执行在后台。"""
     _verify(x_shared_secret)
     if _orchestrator is None or _store is None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="服务未就绪")
 
+    if x_review_api_key:
+        request._api_key = SecretStr(x_review_api_key)
     _orchestrator.prepare(request)
     background.add_task(_orchestrator.run, request, prepared=True)
     logger.info("已接受评审任务 taskId={} agents={} files={}",

@@ -11,6 +11,7 @@ import com.agentreview.detector.RawIssue;
 import com.agentreview.entity.AgentExecution;
 import com.agentreview.entity.ReviewTask;
 import com.agentreview.fusion.IssueParser;
+import com.agentreview.service.SysConfigService;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -43,13 +44,15 @@ public class AiReviewRunner {
     private final AiServiceClient aiServiceClient;
     private final AiServiceProperties aiProperties;
     private final IssueParser issueParser;
+    private final SysConfigService sysConfigService;
 
     public AiReviewRunner(AiServiceClient aiServiceClient,
                           AiServiceProperties aiProperties,
-                          IssueParser issueParser) {
+                          IssueParser issueParser, SysConfigService sysConfigService) {
         this.aiServiceClient = aiServiceClient;
         this.aiProperties = aiProperties;
         this.issueParser = issueParser;
+        this.sysConfigService = sysConfigService;
     }
 
     /** 执行结果。 */
@@ -88,7 +91,8 @@ public class AiReviewRunner {
 
         long runId = task.getRunVersion() == null || task.getRunVersion() == 0
                 ? task.getId() : ThreadLocalRandom.current().nextLong(Long.MIN_VALUE, 0);
-        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames, task.getReviewModel()));
+        String apiKey = sysConfigService.personalApiKey(task.getCreatedBy(), task.getReviewModel());
+        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames, task.getReviewModel(), apiKey));
 
         AiDtos.AiTaskStatus status;
         try {

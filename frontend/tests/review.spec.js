@@ -24,6 +24,11 @@ async function createSession(page, request, account = credentials()) {
   return payload.data.token
 }
 
+async function selectOption(container, label, option) {
+  await container.getByRole('combobox', { name: label, exact: true }).click()
+  await container.getByRole('option', { name: option, exact: true }).click()
+}
+
 async function createProject(request, token, name) {
   const result = await request.post('/api/projects', { data: { name }, headers: { Authorization: `Bearer ${token}` } })
   expect(result.ok()).toBeTruthy()
@@ -41,9 +46,10 @@ test('浏览器完成注册、项目、规则评审、证据反馈和报告导�
   await expect(page.locator('.login-showcase .bounce-cards__card')).toHaveCount(0)
   await expect(page.locator('.login-showcase .dot-grid')).toBeVisible()
   await username.hover()
-  await expect(usernameField).toHaveCSS('border-top-color', 'rgb(236, 237, 236)')
+  await expect(usernameField).toHaveCSS('border-top-color', 'rgb(209, 209, 206)')
+  await expect(usernameField).toHaveCSS('border-top-width', '2px')
   await username.click()
-  await expect(usernameField).toHaveCSS('border-top-color', 'rgb(45, 121, 243)')
+  await expect(usernameField).toHaveCSS('border-top-color', 'rgb(38, 38, 37)')
   await page.getByRole('button', { name: '创建账号' }).click()
   await page.getByLabel('用户名').fill(account.username)
   await page.getByLabel('显示名称').fill('评审成员')
@@ -70,11 +76,11 @@ test('浏览器完成注册、项目、规则评审、证据反馈和报告导�
   await expect(page.getByText('没有符合条件的项目')).toBeVisible()
   await search.fill('Java 评审样例')
   await page.getByRole('button', { name: '搜索' }).click()
-  await page.getByRole('link', { name: 'Java 评审样例' }).click()
+  await page.getByRole('row').filter({ hasText: 'Java 评审样例' }).click()
   await page.getByRole('link', { name: '评审此项目' }).click()
   await page.getByLabel('文件名').fill('RuleSample.java')
   await page.getByLabel('Java 源码').fill(code)
-  await page.getByLabel('评审模式').selectOption('RULE')
+  await selectOption(page, '评审模式', '规则评审 · PMD / Checkstyle')
   await page.getByRole('button', { name: '开始评审' }).click()
   await expect(page.getByText('已完成', { exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: '展开日志' }).click()
@@ -87,16 +93,16 @@ test('浏览器完成注册、项目、规则评审、证据反馈和报告导�
   await expect(drawer.getByRole('heading', { name: '证据' })).toBeVisible()
   await drawer.getByRole('button', { name: '定位源码行' }).click()
   await expect(drawer.locator('.code-line.highlight').first()).toBeVisible()
-  await drawer.getByLabel('处理状态').selectOption('CONFIRMED')
+  await selectOption(drawer, '处理状态', '已确认')
   await drawer.getByRole('button', { name: '保存状态' }).click()
   await expect(page.getByText('问题状态已更新')).toBeVisible()
   await drawer.getByRole('button', { name: '关闭此对话框' }).click()
-  await page.getByRole('main').getByLabel('问题状态').selectOption('CONFIRMED')
+  await selectOption(page.getByRole('main'), '问题状态', '已确认')
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await page.getByRole('main').getByRole('link', { name: '查看报告' }).click()
   await expect(page.getByRole('heading', { name: '评审结论' })).toBeVisible()
   const downloadEvent = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出 Markdown' }).click()
+  await page.getByRole('button', { name: '导出Markdown' }).click()
   const download = await downloadEvent
   expect(download.suggestedFilename()).toMatch(/review-\d+\.md/)
   expect(await download.failure()).toBeNull()
@@ -119,10 +125,65 @@ test('浏览器完成注册、项目、规则评审、证据反馈和报告导�
     await expect(page.getByText('问题状态已更新')).toBeHidden()
     await page.screenshot({ path: testInfo.outputPath('dashboard.png'), fullPage: true })
   }
+  await page.getByRole('row').filter({ hasText: 'Java 评审样例' }).click()
+  await expect(page).toHaveURL(new RegExp('/tasks/' + id + '$'))
+  await page.setViewportSize({ width: 390, height: 530 })
+  await expect(page.getByRole('heading', { name: '评审维度' })).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const table = page.locator('section').filter({ has: page.getByRole('heading', { name: '评审维度' }) }).locator('.table-scroll')
+  const x = await page.evaluate(() => window.scrollY)
+  await table.evaluate(el => { el.scrollLeft = 75 })
+  await expect.poll(() => table.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(x)
+  await page.getByRole('button', { name: '切换导航' }).click()
   await page.getByRole('button', { name: '退出登录' }).click()
   await expect(page.getByRole('heading', { name: '登录工作台' })).toBeVisible()
   await page.goto('/reports')
   await expect(page).toHaveURL(/\/login\?next=/)
+})
+
+test('项目列表先滚动自身，触边后滚轮继续滚动页面', async ({ page, request }) => {
+  await createSession(page, request)
+  await page.setViewportSize({ width: 840, height: 440 })
+  await page.route('**/api/projects?**', route => route.fulfill({
+    json: { code: 0, data: {
+      records: Array.from({ length: 10 }, (_, index) => ({
+        id: index + 1, name: `滚动测试项目 ${index + 1}`, description: '评审项目', taskCount: 0,
+      })),
+      total: 30,
+    } },
+  }))
+  await page.goto('/projects')
+  const list = page.getByRole('region', { name: '项目列表' })
+  await expect(list).toBeVisible()
+  const getScroll = () => list.evaluate(element => ({
+    list: element.scrollTop,
+    max: element.scrollHeight - element.clientHeight,
+    page: window.scrollY,
+  }))
+  const wheelInside = async (delta) => {
+    const bounds = await list.boundingBox()
+    await page.mouse.move(bounds.x + bounds.width / 2, Math.min(415, bounds.y + 45))
+    await page.mouse.wheel(0, delta)
+  }
+
+  await wheelInside(90)
+  await expect.poll(async () => (await getScroll()).list).toBeGreaterThan(0)
+  expect((await getScroll()).page).toBe(0)
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight })
+  const pageBefore = (await getScroll()).page
+  await wheelInside(200)
+  await expect.poll(async () => (await getScroll()).page).toBeGreaterThan(pageBefore)
+
+  await list.evaluate(element => { element.scrollTop = 0 })
+  await wheelInside(-200)
+  await expect.poll(async () => (await getScroll()).page).toBe(0)
+  expect((await getScroll()).list).toBe(0)
+
+  await page.mouse.move(650, 30)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(async () => (await getScroll()).page).toBeGreaterThan(0)
+  expect((await getScroll()).list).toBe(0)
 })
 
 test('ZIP 归档上传并展示项目内的 Java 文件', async ({ page, request }) => {
@@ -131,13 +192,13 @@ test('ZIP 归档上传并展示项目内的 Java 文件', async ({ page, request
   // 仅包含 src/ZipSample.java 的原创建模样例。
   const fixture = 'UEsDBBQAAAAIABKbjV0Xo8mEPgAAADoAAAASAAAAc3JjL1ppcFNhbXBsZS5qYXZhKihNyslMVkjOSSwuVojKLAhOzC3ISVWoViiASGTmlSgUZ1alamgqVCsUpZaUFuUpGFor1CrUAgAAAP//AwBQSwECFAAUAAAACAASm41dF6PJhD4AAAA6AAAAEgAAAAAAAAAAAAAAAAAAAAAAc3JjL1ppcFNhbXBsZS5qYXZhUEsFBgAAAAABAAEAQAAAAG4AAAAAAA=='
   await page.goto(`/review?projectId=${projectId}`)
-  await page.getByRole('button', { name: 'ZIP 归档' }).click()
+  await page.getByText('ZIP 归档', { exact: true }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'java-sample.zip', mimeType: 'application/zip', buffer: Buffer.from(fixture, 'base64'),
   })
   await page.getByRole('button', { name: '上传并查看文件' }).click()
   await expect(page.getByText('已接收 1 个 Java 文件')).toBeVisible()
-  await page.getByLabel('评审范围').selectOption('FILES')
+  await selectOption(page, '评审范围', '指定文件')
   await expect(page.getByLabel('src/ZipSample.java')).toBeVisible()
 })
 
@@ -146,16 +207,16 @@ test('多文件上传和指定文件评审，移动端可导航并保存资料',
   const projectId = await createProject(request, token, '范围联调项目')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/review?projectId=${projectId}`)
-  await page.getByRole('button', { name: 'Java 文件' }).click()
+  await page.getByText('Java 文件', { exact: true }).click()
   await page.locator('input[type=file]').setInputFiles([
     { name: 'RuleSample.java', mimeType: 'text/plain', buffer: Buffer.from(code) },
     { name: 'Other.java', mimeType: 'text/plain', buffer: Buffer.from('public class Other {}') },
   ])
   await page.getByRole('button', { name: '上传并查看文件' }).click()
   await expect(page.getByText('已接收 2 个 Java 文件')).toBeVisible()
-  await page.getByLabel('评审范围').selectOption('FILES')
+  await selectOption(page, '评审范围', '指定文件')
   await page.getByLabel('RuleSample.java').check()
-  await page.getByLabel('评审模式').selectOption('RULE')
+  await selectOption(page, '评审模式', '规则评审 · PMD / Checkstyle')
   await page.getByRole('button', { name: '开始评审' }).click()
   await expect(page.getByText('已完成', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.facts div').filter({ hasText: '评审文件' }).locator('dd')).toHaveText('1')
@@ -165,13 +226,24 @@ test('多文件上传和指定文件评审，移动端可导航并保存资料',
   await page.getByLabel('邮箱').fill('review-test@example.test')
   await page.getByRole('button', { name: '保存资料' }).click()
   await expect(page.getByText('个人资料已保存')).toBeVisible()
-  await page.getByLabel('模型提供方').selectOption('DEEPSEEK')
+  const provider = page.getByRole('combobox', { name: '模型提供方' })
+  await provider.focus()
+  await provider.press('Home')
+  await provider.press('ArrowDown')
+  await provider.press('Enter')
+  await expect(provider).toHaveText('DeepSeek')
   await page.getByLabel('模型 ID').fill('deepseek-flash')
-  await page.getByRole('button', { name: '保存模型' }).click()
+  await page.getByLabel('API Key', { exact: true }).fill('fixture-browser-key')
+  await page.getByRole('button', { name: '保存 AI 配置' }).click()
   await expect(page.getByText('评审模型已保存')).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel('模型提供方')).toHaveValue('DEEPSEEK')
+  await expect(provider).toHaveText('DeepSeek')
   await expect(page.getByLabel('模型 ID')).toHaveValue('deepseek-flash')
+  await expect(page.getByLabel('API Key', { exact: true })).toHaveValue('')
+  await expect(page.getByText('已保存你的 API Key。')).toBeVisible()
+  await page.getByLabel('移除已保存的 API Key').check()
+  await page.getByRole('button', { name: '保存 AI 配置' }).click()
+  await expect(page.getByLabel('移除已保存的 API Key')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
@@ -183,7 +255,7 @@ test('AI 评审任务可在页面取消并重试', async ({ page, request }) => 
   const projectId = await createProject(request, token, 'AI 任务恢复')
   await page.goto(`/review?projectId=${projectId}`)
   await page.getByLabel('Java 源码').fill(code)
-  await page.getByLabel('评审模式').selectOption('AI')
+  await selectOption(page, '评审模式', `AI 评审 · ${mode.model}`)
   await expect(page.getByText('AI 模式会将本次选定的 Java 源码发送至 GLM 服务。')).toBeVisible()
   await page.getByRole('button', { name: '开始评审' }).click()
   await page.getByRole('button', { name: '取消评审' }).click()

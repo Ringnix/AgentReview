@@ -1,7 +1,12 @@
 <script setup>
+import ReviewStartButton from '../components/ReviewStartButton.vue'
+import LoadingLabel from '../components/LoadingLabel.vue'
+import GlassSelect from '../components/GlassSelect.vue'
+import ReviewFileDrop from '../components/ReviewFileDrop.vue'
+import SubmissionTypePicker from '../components/SubmissionTypePicker.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Braces, Check, FileArchive, FileCode2, FolderCode, Play, Upload } from '@lucide/vue'
+import { Braces, Check, FileArchive, FileCode2, FolderCode, Upload } from '@lucide/vue'
 import { api } from '../api'
 import { agents, number } from '../labels'
 import { useResource } from '../useResource'
@@ -19,7 +24,7 @@ const mode = ref('')
 const selectedAgents = ref(Object.keys(agents))
 const scope = ref('ALL')
 const selectedFiles = ref([])
-const busy = ref(false)
+const busy = ref('')
 const actionError = ref('')
 const { data, pending, error, refresh } = useResource(async () => {
   const [first, config] = await Promise.all([
@@ -36,6 +41,11 @@ const { data, pending, error, refresh } = useResource(async () => {
   if (!projectId.value && projects.length === 1) projectId.value = String(projects[0].id)
   return { projects, config }
 })
+const scopeOptions = [{ value: 'ALL', label: '全部 Java 文件' }, { value: 'FILES', label: '指定文件' }]
+const modeOptions = computed(() => [
+  { value: 'RULE', label: '规则评审 · PMD / Checkstyle' },
+  { value: 'AI', label: `AI 评审 · ${data.value?.config.model}`, disabled: !data.value?.config.aiModeAvailable },
+])
 const types = [
   { key: 'snippet', label: '代码片段', icon: Braces },
   { key: 'files', label: 'Java 文件', icon: FileCode2 },
@@ -62,7 +72,8 @@ async function upload() {
 }
 
 async function run(start) {
-  busy.value = true
+  if (busy.value) return
+  busy.value = start ? 'start' : 'upload'
   actionError.value = ''
   try {
     if (!submission.value) submission.value = await upload()
@@ -75,50 +86,47 @@ async function run(start) {
       await router.push(`/tasks/${task.taskId}`)
     }
   } catch (failure) { actionError.value = failure.message }
-  finally { busy.value = false }
+  finally { busy.value = '' }
 }
 </script>
 
 <template>
   <div class="page-flow">
     <header class="page-heading"><div><h1>发起评审</h1><p>提交 Java 源码，选择评审模式和需要检查的维度。</p></div></header>
-    <StateBlock :error="error" :busy="pending && !data" :empty="data?.projects.length === 0" message="先创建一个项目来存放评审记录" @retry="refresh">
+    <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" :empty="data?.projects.length === 0" message="先创建一个项目来存放评审记录" @retry="refresh">
       <template #empty><RouterLink class="button button-primary" to="/projects">前往项目管理</RouterLink></template>
       <form v-if="data" class="review-grid" @submit.prevent="run(true)">
-        <fieldset class="panel form-panel" :disabled="busy">
+        <fieldset class="panel form-panel" :disabled="!!busy">
           <legend class="sr-only">代码来源</legend>
           <div class="panel-heading"><div><h2>代码来源</h2><p>选择项目，再添加需要评审的代码。</p></div><FolderCode class="heading-icon" :size="25" /></div>
           <div class="stack-form">
-            <label>所属项目<select v-model="projectId" required><option value="" disabled>选择项目</option><option v-for="project in data.projects" :key="project.id" :value="String(project.id)">{{ project.name }}</option></select></label>
-            <div class="segmented" aria-label="代码提交方式">
-              <button v-for="entry in types" :key="entry.key" type="button" :aria-pressed="type === entry.key" @click="type = entry.key"><component :is="entry.icon" :size="16" />{{ entry.label }}</button>
-            </div>
+            <GlassSelect v-model="projectId" label="所属项目" show-label required placeholder="选择项目"
+              :options="data.projects.map(project => ({ value: String(project.id), label: project.name }))" />
+            <SubmissionTypePicker v-model="type" :options="types" />
             <template v-if="type === 'snippet'">
               <label>文件名<input v-model="fileName" required maxlength="255" placeholder="Example.java"></label>
               <label>Java 源码<textarea v-model="code" class="code-input" required rows="13" maxlength="262144" spellcheck="false" placeholder="粘贴 Java 源码"></textarea></label>
             </template>
-            <label v-else class="upload-field"><Upload :size="25" /><strong>{{ type === 'zip' ? '选择一个 ZIP 归档' : '选择一个或多个 Java 文件' }}</strong>
-              <input :key="type" type="file" :accept="type === 'zip' ? '.zip' : '.java'" :multiple="type === 'files'" @change="uploads = Array.from($event.target.files || [])">
-            </label>
-            <div v-if="uploads.length" class="selection-info">{{ uploads.map(file => file.name).join('、') }}</div>
+            <ReviewFileDrop v-else :key="type" v-model="uploads" :archive="type === 'zip'" :disabled="!!busy" />
+            <div v-if="uploads.length > 1" class="selection-info">{{ uploads.map(file => file.name).join('、') }}</div>
             <div v-if="submission" class="inline-note"><Check :size="16" /> 已接收 {{ number(submission.javaFileCount) }} 个 Java 文件</div>
-            <button v-if="type !== 'snippet' && !submission" type="button" class="button button-outline align-start" :disabled="!canUpload || busy" @click="run(false)"><Upload :size="16" /> 上传并查看文件</button>
+            <button v-if="type !== 'snippet' && !submission" type="button" class="button button-outline align-start" :disabled="!canUpload || !!busy" @click="run(false)"><LoadingLabel :busy="busy === 'upload'" pending-text="正在上传文件…"><Upload :size="16" /> 上传并查看文件</LoadingLabel></button>
             <template v-if="type !== 'snippet' && javaFiles.length">
-              <label>评审范围<select v-model="scope"><option value="ALL">全部 Java 文件</option><option value="FILES">指定文件</option></select></label>
+              <GlassSelect v-model="scope" label="评审范围" show-label :options="scopeOptions" />
               <div v-if="scope === 'FILES'" class="file-choices"><label v-for="file in javaFiles" :key="file.fileId" class="check-line"><input v-model="selectedFiles" type="checkbox" :value="file.fileId"><span>{{ file.path }}</span></label></div>
             </template>
           </div>
         </fieldset>
-        <fieldset class="panel form-panel review-options" :disabled="busy">
+        <fieldset class="panel form-panel review-options" :disabled="!!busy">
           <legend class="sr-only">评审配置</legend>
           <div class="panel-heading"><div><h2>评审配置</h2><p>配置只应用于本次评审。</p></div></div>
           <div class="stack-form">
-            <label>评审模式<select v-model="mode" required><option value="RULE">规则评审 · PMD / Checkstyle</option><option value="AI" :disabled="!data.config.aiModeAvailable">AI 评审 · {{ data.config.model }}</option></select></label>
+            <GlassSelect v-model="mode" label="评审模式" show-label required :options="modeOptions" />
             <p v-if="mode === 'AI'" class="inline-note">AI 模式会将本次选定的 Java 源码发送至 {{ data.config.provider }} 服务。</p>
             <p v-else-if="!data.config.aiModeAvailable" class="muted">{{ data.config.aiModeUnavailableReason || '当前仅支持规则评审。' }}</p>
             <div class="agent-options" aria-label="评审维度"><strong>评审维度</strong><label v-for="(label, name) in agents" :key="name" class="check-line"><input v-model="selectedAgents" type="checkbox" :value="name"><span>{{ label }}</span></label></div>
             <p v-if="actionError" class="error-text" role="alert">{{ actionError }}</p>
-            <button class="button button-primary" :disabled="busy || !canUpload || !selectedAgents.length || (scope === 'FILES' && !selectedFiles.length)"><Play :size="17" /> {{ busy ? '正在提交…' : '开始评审' }}</button>
+            <ReviewStartButton :busy="busy === 'start'" :disabled="!!busy || !canUpload || !mode || !selectedAgents.length || (scope === 'FILES' && !selectedFiles.length)" />
           </div>
         </fieldset>
       </form>

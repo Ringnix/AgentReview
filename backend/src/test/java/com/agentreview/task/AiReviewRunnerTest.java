@@ -19,6 +19,7 @@ import com.agentreview.detector.RawIssue;
 import com.agentreview.entity.AgentExecution;
 import com.agentreview.entity.ReviewTask;
 import com.agentreview.fusion.IssueParser;
+import com.agentreview.service.SysConfigService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +46,7 @@ class AiReviewRunnerTest {
         aiServiceClient = mock(AiServiceClient.class);
         runner = new AiReviewRunner(aiServiceClient,
                 new AiServiceProperties("http://127.0.0.1:8000", "secret", 3000L, 200L),
-                new IssueParser(new ObjectMapper()));
+                new IssueParser(new ObjectMapper()), mock(SysConfigService.class));
         writer = new RecordingWriter();
     }
 

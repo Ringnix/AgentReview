@@ -12,6 +12,10 @@ export const agents = {
   BugAgent: '功能缺陷', SecurityAgent: '安全风险', PerformanceAgent: '性能问题', QualityAgent: '代码质量',
 }
 export const terminal = new Set(['COMPLETED', 'FAILED', 'CANCELLED'])
+export const selectOptions = (labels, allLabel) => [
+  ...(allLabel ? [{ value: '', label: allLabel }] : []),
+  ...Object.entries(labels).map(([value, label]) => ({ value, label })),
+]
 export const number = value => value == null ? '—' : new Intl.NumberFormat('zh-CN').format(value)
 export const dateTime = value => value ? String(value).replace('T', ' ').slice(0, 16) : '—'
 export const duration = value => value == null ? '—' : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`

@@ -29,7 +29,7 @@ const model = defineModel({ type: [String, Number] })
   align-items: center;
   flex: 0 1 230px;
   max-width: 100%;
-  height: 50px;
+  height: var(--search-control-height);
   padding: 4px;
   border: 1.5px solid #ecedec;
   border-radius: 20px;

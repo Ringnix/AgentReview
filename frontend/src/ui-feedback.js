@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { friendlyDetail } from './friendly-errors'
 
 export const notice = ref(null)
 export const confirmation = ref(null)
@@ -6,7 +7,7 @@ let timer
 
 function show(text, kind) {
   clearTimeout(timer)
-  notice.value = { text, kind }
+  notice.value = { text: kind === 'alert' ? friendlyDetail(text) : text, kind }
   timer = setTimeout(() => { notice.value = null }, 3200)
 }
 

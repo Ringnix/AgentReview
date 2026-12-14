@@ -136,7 +136,7 @@ class GlmClient:
         self._client.close()
 
 
-def configured_client(settings: Settings, snapshot: str) -> GlmClient:
+def configured_client(settings: Settings, snapshot: str, api_key: str | None = None) -> GlmClient:
     provider, _, model = snapshot.partition(":")
     endpoints = {
         "GLM": settings.glm_base_url,
@@ -145,7 +145,7 @@ def configured_client(settings: Settings, snapshot: str) -> GlmClient:
     }
     if provider not in endpoints or not model:
         raise LlmError("LLM_CONFIG_ERROR", "模型配置无效")
-    key = settings.glm_api_key if provider == "GLM" else os.environ.get(f"{provider}_API_KEY")
+    key = api_key or (settings.glm_api_key if provider == "GLM" else os.environ.get(f"{provider}_API_KEY"))
     if not key or not key.strip():
         raise LlmError("LLM_CONFIG_ERROR", f"未配置 {provider}_API_KEY")
     return GlmClient(settings.model_copy(update={
@@ -158,14 +158,17 @@ def _map_error(exc: Exception) -> LlmError:
     name = type(exc).__name__
     text = str(exc).lower()
 
+    if any(marker in text for marker in ("insufficient_quota", "insufficient balance",
+                                          "billing_hard_limit", "余额不足", "额度不足")):
+        return LlmError("LLM_QUOTA_EXCEEDED", "AI 服务额度或余额不足，请检查提供方账户")
     if "authentication" in name.lower() or "401" in text or "403" in text:
-        return LlmError("LLM_AUTH_ERROR", "模型鉴权失败")
+        return LlmError("LLM_AUTH_ERROR", "模型鉴权失败，请检查 API Key 和模型访问权限")
     if "ratelimit" in name.lower() or "429" in text:
-        return LlmError("LLM_RATE_LIMIT", "模型限流")
+        return LlmError("LLM_RATE_LIMIT", "模型请求频率受限，请稍后重试")
     if "timeout" in name.lower() or "timed out" in text:
         return LlmError("LLM_NETWORK_ERROR", "模型请求超时")
     if "connection" in name.lower() or "connect" in text:
-        return LlmError("LLM_NETWORK_ERROR", "模型连接失败")
+        return LlmError("LLM_NETWORK_ERROR", "无法连接 AI 服务，请检查网络后重试")
     if "internalserver" in name.lower() or "500" in text or "502" in text or "503" in text:
         return LlmError("LLM_SERVER_ERROR", "模型服务端错误")
     return LlmError("LLM_UNKNOWN_ERROR", f"模型调用失败：{name}")

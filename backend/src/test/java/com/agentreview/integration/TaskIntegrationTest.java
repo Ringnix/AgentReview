@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.agentreview.detector.RawIssue;
 import com.agentreview.entity.AgentExecution;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.agentreview.mapper.AgentExecutionMapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -91,6 +93,41 @@ class TaskIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.agents[2].errorCode").doesNotExist());
         mockMvc.perform(get("/api/reports/" + taskId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isOk());
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void shouldRetryAggregationWithOneRelationPerAgentAndIssue() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = createProject(token, "汇总失败后复用结果");
+        Long taskId = createTask(token, projectId, createSubmission(token, projectId), "RULE");
+        taskExecutor.execute(taskId);
+        var duplicates = List.of(
+                new RawIssue("BugAgent", "PMD", "OrderService.java", 2, 2, "BUG", "HIGH",
+                        "相同问题", "第一条描述", null, null, 0.95, null, "{\"source\":1}"),
+                new RawIssue("BugAgent", "PMD", "OrderService.java", 2, 2, "BUG", "HIGH",
+                        "相同问题", "第二条描述", null, null, 0.90, null, "{\"source\":2}"));
+        agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
+                .eq(AgentExecution::getTaskId, taskId)
+                .eq(AgentExecution::getAgentName, "BugAgent")
+                .set(AgentExecution::getRawResult, objectMapper.writeValueAsString(duplicates)));
+        jdbc.update("UPDATE review_task SET status = 'FAILED', error_code = 'INTERNAL_ERROR' WHERE id = ?", taskId);
+        String path = "/api/review-tasks/" + taskId;
+        mockMvc.perform(post(path + "/retry").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"aggregateOnly\":true}"))
+                .andExpect(status().isOk());
+        taskExecutor.execute(taskId);
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.agents[0].attemptCount").value(1));
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM issue_agent_relation r JOIN review_issue i ON i.id = r.issue_id
+                WHERE i.task_id = ? AND i.title = '相同问题'
+                """, Integer.class, taskId);
+        assertThat(count).isEqualTo(1);
     }
 
     private Long createProject(String token, String name) throws Exception {

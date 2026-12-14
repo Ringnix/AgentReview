@@ -1,9 +1,11 @@
 <script setup>
+import LoadingLabel from '../components/LoadingLabel.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
+import ProjectActionButton from '../components/ProjectActionButton.vue'
 import ReviewDialog from '../components/ReviewDialog.vue'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, FolderKanban, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ArrowLeft, ChevronRight, FolderKanban, Plus } from '@lucide/vue'
 import { ElMessage, ElMessageBox } from '../ui-feedback'
 import { api } from '../api'
 import { dateTime } from '../labels'
@@ -21,6 +23,9 @@ const editing = ref(false)
 const busy = ref(false)
 const dialog = ref(false)
 const formError = ref('')
+const selectedProjects = ref([])
+const batchBusy = ref('')
+const deleting = ref(false)
 const form = reactive({ name: '', description: '', repoUrl: '', branch: '' })
 const { data, pending, error, refresh } = useResource(async () => {
   const id = route.params.id
@@ -32,6 +37,55 @@ const { data, pending, error, refresh } = useResource(async () => {
   return { project, tasks }
 }, [() => route.params.id, page, keyword])
 watch(() => route.params.id, () => { page.value = 1 })
+
+const visibleIds = computed(() => (data.value?.list?.records || []).map(project => project.id))
+const pageSelected = computed(() => visibleIds.value.length > 0 && visibleIds.value.every(id => selectedProjects.value.includes(id)))
+watch(keyword, () => { selectedProjects.value = [] })
+watch(() => route.params.id, () => { selectedProjects.value = [] })
+
+function togglePage(checked) {
+  selectedProjects.value = checked
+    ? [...new Set([...selectedProjects.value, ...visibleIds.value])]
+    : selectedProjects.value.filter(id => !visibleIds.value.includes(id))
+}
+
+async function selectAllMatches() {
+  const activeKeyword = keyword.value
+  batchBusy.value = 'select'
+  try {
+    const ids = []
+    for (let current = 1; ; current++) {
+      const result = await api('GET', '/projects', null, { keyword: activeKeyword, current, pageSize: 100 })
+      ids.push(...result.records.map(project => project.id))
+      if (!result.records.length || ids.length >= result.total) break
+    }
+    if (keyword.value === activeKeyword && !route.params.id) selectedProjects.value = [...new Set(ids)]
+  } catch (failure) { ElMessage.error(failure.message) }
+  finally { batchBusy.value = '' }
+}
+
+async function removeSelected() {
+  const ids = [...selectedProjects.value]
+  if (batchBusy.value || !ids.length) return
+  try {
+    await ElMessageBox.confirm(`删除已选的 ${ids.length} 个项目？含评审记录的项目将保留。`, '批量删除项目', {
+      destructive: true, confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+  } catch { return }
+  batchBusy.value = 'delete'
+  const failures = new Map()
+  try {
+    for (const id of ids) {
+      try { await api('DELETE', `/projects/${id}`) }
+      catch (failure) { failures.set(id, failure.message) }
+    }
+    selectedProjects.value = [...failures.keys()]
+    if (ids.length - failures.size >= (data.value?.list?.records.length ?? 0)) page.value = 1
+    await refresh()
+    if (!failures.size) ElMessage.success(`已删除 ${ids.length} 个项目`)
+    else ElMessage.error(`已删除 ${ids.length - failures.size} 个，${failures.size} 个未删除。${[...new Set(failures.values())].join('；')}`)
+  } finally { batchBusy.value = '' }
+}
 
 function edit(project) {
   editing.value = Boolean(project)
@@ -55,14 +109,16 @@ async function save() {
 async function remove(project) {
   try {
     await ElMessageBox.confirm(`删除「${project.name}」？`, '删除项目', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+      destructive: true, confirmButtonText: '删除', cancelButtonText: '取消',
     })
   } catch { return }
+  deleting.value = true
   try {
     await api('DELETE', `/projects/${project.id}`)
     ElMessage.success('项目已删除')
     await router.push('/projects')
   } catch (failure) { ElMessage.error(failure.message) }
+  finally { deleting.value = false }
 }
 </script>
 
@@ -77,19 +133,29 @@ async function remove(project) {
       <button v-if="!route.params.id" class="button button-primary" @click="edit()"><Plus :size="17" /> 新建项目</button>
       <RouterLink v-else-if="data?.project" class="button button-primary" :to="{ name: 'review', query: { projectId: data.project.id } }"><Plus :size="17" /> 评审此项目</RouterLink>
     </header>
-    <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
+    <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
       <template v-if="data?.list">
         <section class="panel table-panel">
           <form class="toolbar" role="search" aria-label="项目搜索" @submit.prevent="page = 1; keyword = search.trim()">
             <SearchField v-model="search" type="search" aria-label="搜索项目" placeholder="按项目名称搜索" submit-label="搜索" />
+            <button v-if="data.list.total > data.list.records.length && data.list.total > 10" type="button" class="button button-outline"
+              :disabled="!!batchBusy" @click="selectAllMatches"><LoadingLabel :busy="batchBusy === 'select'" pending-text="正在选择项目…">选择全部匹配项目</LoadingLabel></button>
+            <button v-if="data.list.records.length || selectedProjects.length" type="button" class="button button-outline danger-text"
+              :disabled="!selectedProjects.length || batchBusy" @click="removeSelected">
+              <LoadingLabel :busy="batchBusy === 'delete'" pending-text="正在删除项目…">批量删除（{{ selectedProjects.length }}）</LoadingLabel>
+            </button>
           </form>
           <StateBlock v-if="!data.list.records.length" empty :message="keyword ? '没有符合条件的项目' : '还没有代码项目'"><template #empty><button v-if="!keyword" class="text-button" @click="edit()">创建项目</button></template></StateBlock>
-          <div v-else class="table-scroll">
+          <div v-else class="table-scroll" tabindex="0" role="region" aria-label="项目列表">
             <table class="data-table">
-              <thead><tr><th>项目</th><th>分支</th><th>评审次数</th><th>最近评审</th></tr></thead>
-              <tbody><tr v-for="project in data.list.records" :key="project.id">
-                <td><RouterLink class="table-primary project-link" :to="`/projects/${project.id}`"><FolderKanban :size="17" />{{ project.name }}</RouterLink><span v-if="project.description" class="table-sub">{{ project.description }}</span></td>
-                <td>{{ project.branch || '—' }}</td><td>{{ project.taskCount ?? '—' }}</td><td>{{ dateTime(project.lastTaskAt) }}</td>
+              <thead><tr><th class="row-selection-cell"><input type="checkbox" aria-label="全选本页项目" title="全选本页项目" :disabled="!!batchBusy"
+                :checked="pageSelected" :indeterminate.prop="!pageSelected && visibleIds.some(id => selectedProjects.includes(id))"
+                @change="togglePage($event.target.checked)"></th>
+                <th>项目</th><th>分支</th><th>评审次数</th><th>最近评审</th><th><span class="sr-only">查看详情</span></th></tr></thead>
+              <tbody><tr v-for="project in data.list.records" :key="project.id" class="linked-table-row">
+                <td class="row-selection-cell"><input v-model="selectedProjects" type="checkbox" class="row-selection" :value="project.id" :aria-label="`选择项目 ${project.name}`" :disabled="!!batchBusy"></td>
+                <td><RouterLink class="table-primary project-link row-link" :to="`/projects/${project.id}`"><FolderKanban :size="17" />{{ project.name }}</RouterLink><span v-if="project.description" class="table-sub">{{ project.description }}</span></td>
+                <td>{{ project.branch || '—' }}</td><td>{{ project.taskCount ?? '—' }}</td><td>{{ dateTime(project.lastTaskAt) }}</td><td><ChevronRight class="row-chevron" :size="18" aria-hidden="true" /></td>
               </tr></tbody>
             </table>
           </div>
@@ -98,7 +164,13 @@ async function remove(project) {
       </template>
       <div v-else-if="data?.project" class="page-flow compact-flow">
         <section class="panel detail-panel">
-          <div class="panel-heading"><h2>项目资料</h2><div class="actions"><button class="button button-outline" @click="edit(data.project)"><Pencil :size="15" /> 编辑</button><button class="button button-outline danger-text" @click="remove(data.project)"><Trash2 :size="15" /> 删除</button></div></div>
+          <div class="panel-heading">
+            <h2>项目资料</h2>
+            <div class="actions project-actions">
+              <ProjectActionButton @click="edit(data.project)" />
+              <LoadingLabel :busy="deleting" pending-text="正在删除项目…"><ProjectActionButton destructive @click="remove(data.project)" /></LoadingLabel>
+            </div>
+          </div>
           <dl class="facts"><div><dt>仓库地址</dt><dd>{{ data.project.repoUrl || '—' }}</dd></div><div><dt>分支</dt><dd>{{ data.project.branch || '—' }}</dd></div><div><dt>创建时间</dt><dd>{{ dateTime(data.project.createdAt) }}</dd></div></dl>
         </section>
         <section class="panel table-panel">
@@ -117,8 +189,12 @@ async function remove(project) {
         <label>仓库地址<input v-model="form.repoUrl" maxlength="255" placeholder="https://…"></label>
         <label>分支<input v-model="form.branch" maxlength="100" placeholder="例如 main"></label>
         <p v-if="formError" class="error-text" role="alert">{{ formError }}</p>
-        <div class="actions form-actions"><button type="button" class="button button-outline" :disabled="busy" @click="dialog = false">取消</button><button class="button button-primary" :disabled="busy">{{ busy ? '正在保存…' : '保存项目' }}</button></div>
+        <div class="actions form-actions"><button type="button" class="button button-outline" :disabled="busy" @click="dialog = false">取消</button><button class="button button-primary" :disabled="busy"><LoadingLabel :busy="busy" pending-text="正在保存项目…">保存项目</LoadingLabel></button></div>
       </form>
     </ReviewDialog>
   </div>
 </template>
+
+<style scoped>
+.project-actions { flex-wrap: nowrap; }
+</style>

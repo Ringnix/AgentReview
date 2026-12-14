@@ -22,7 +22,7 @@ def test_task_routes_to_its_selected_model(monkeypatch):
     request.agents = ["BugAgent"]
     request.review_model = "DEEPSEEK:deepseek-flash"
     Orchestrator(settings, fallback, store).run(request)
-    factory.assert_called_once_with(settings, request.review_model)
+    factory.assert_called_once_with(settings, request.review_model, None)
     fallback.chat.assert_not_called()
     custom.close.assert_called_once()
     assert store.get(request.task_id).agents[0].status == "SUCCESS"

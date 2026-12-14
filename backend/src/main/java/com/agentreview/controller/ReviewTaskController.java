@@ -80,11 +80,11 @@ public class ReviewTaskController {
     @PostMapping("/{taskId}/retry")
     public Result<Void> retry(@CurrentUser LoginUser loginUser, @PathVariable Long taskId,
                               @RequestBody(required = false) RetryRequest request) {
-        reviewTaskService.retry(loginUser.userId(), taskId, request == null ? null : request.agentNames());
+        reviewTaskService.retry(loginUser.userId(), taskId, request == null ? null : request.agentNames(), request != null && request.aggregateOnly());
         return Result.ok(null);
     }
 
-    public record RetryRequest(List<String> agentNames) {}
+    public record RetryRequest(List<String> agentNames, boolean aggregateOnly) {}
 
     @GetMapping("/{taskId}/logs")
     public Result<PageResult<TaskLogVO>> logs(@CurrentUser LoginUser loginUser,

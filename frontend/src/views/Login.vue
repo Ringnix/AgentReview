@@ -5,8 +5,10 @@ MIT License, Copyright (c) JohnnyCSilva (João Silva)
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Braces, LockKeyhole, UserRound } from '@lucide/vue'
+import BrandLogo from '../components/BrandLogo.vue'
+import { Eye, EyeOff, LockKeyhole, UserRound } from '@lucide/vue'
 import { api, setSession } from '../api'
+import LoadingLabel from '../components/LoadingLabel.vue'
 import DitherVeil from '../components/DitherVeil.vue'
 import DotGrid from '../components/DotGrid.vue'
 import loginPhoto from '../assets/login-dither.jpg'
@@ -14,6 +16,7 @@ import loginPhoto from '../assets/login-dither.jpg'
 const router = useRouter()
 const route = useRoute()
 const isRegister = ref(false)
+const showPassword = ref(false)
 const busy = ref(false)
 const error = ref('')
 const form = reactive({ username: '', password: '', displayName: '' })
@@ -54,7 +57,7 @@ async function submit() {
         :swell=".35"
         :click-shock="false"
       />
-      <div class="brand"><span class="brand-mark"><Braces :size="24" /></span><span>AgentReview<small>代码评审工作台</small></span></div>
+      <div class="brand"><BrandLogo /></div>
     </section>
     <section class="login-form-area">
       <form class="uiverse-login" @submit.prevent="submit">
@@ -74,10 +77,11 @@ async function submit() {
         <label for="login-password">密码</label>
         <div class="uiverse-login-field">
           <LockKeyhole :size="20" aria-hidden="true" />
-          <input id="login-password" v-model="form.password" name="password" required type="password" :autocomplete="isRegister ? 'new-password' : 'current-password'" :minlength="isRegister ? 8 : undefined" maxlength="32" placeholder="输入密码">
+          <input id="login-password" v-model="form.password" name="password" required :type="showPassword ? 'text' : 'password'" :autocomplete="isRegister ? 'new-password' : 'current-password'" :minlength="isRegister ? 8 : undefined" maxlength="32" placeholder="输入密码">
+          <button type="button" class="password-toggle" :aria-label="showPassword ? '隐藏密码' : '显示密码'" :aria-pressed="showPassword" @click="showPassword = !showPassword"><component :is="showPassword ? EyeOff : Eye" :size="18" aria-hidden="true" /></button>
         </div>
         <p v-if="error" class="error-text" role="alert">{{ error }}</p>
-        <button class="uiverse-login-submit" type="submit" :disabled="busy">{{ busy ? '处理中…' : isRegister ? '创建并登录' : '登录' }}</button>
+        <button class="uiverse-login-submit" type="submit" :disabled="busy"><LoadingLabel :busy="busy" :pending-text="isRegister ? '正在创建账号…' : '正在登录…'">{{ isRegister ? '创建并登录' : '登录' }}</LoadingLabel></button>
         <p class="uiverse-login-choice">
           {{ isRegister ? '已有账号？' : '还没有账号？' }}
           <button type="button" :disabled="busy" @click="isRegister = !isRegister; error = ''">{{ isRegister ? '使用已有账号登录' : '创建账号' }}</button>
@@ -104,7 +108,7 @@ async function submit() {
 .login-showcase .brand {
   position: relative;
   z-index: 2;
-  text-shadow: 0 0 12px #fff;
+  --brand-logo-width: 226px;
 }
 .login-showcase > .login-veil {
   z-index: 0;
@@ -169,11 +173,14 @@ async function submit() {
   align-items: center;
   height: 50px;
   padding-left: 10px;
-  border: 1.5px solid #ecedec;
+  border: 2px solid #d1d1ce;
+  background-color: #fff;
   border-radius: 10px;
   transition: border-color .2s ease-in-out;
 }
-.uiverse-login-field:focus-within { border-color: #2d79f3; }
+.password-toggle { flex: none; display: grid; place-items: center; width: 40px; align-self: stretch; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); }
+.password-toggle:hover { color: var(--ink-1); }
+.uiverse-login-field:focus-within { border-color: var(--accent); }
 .uiverse-login-field input {
   flex: 1;
   min-width: 0;
@@ -185,6 +192,12 @@ async function submit() {
   outline: none;
   background: transparent;
 }
+.uiverse-login-field input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset;
+  -webkit-text-fill-color: var(--ink-1);
+  caret-color: var(--ink-1);
+}
+.uiverse-login-field input:autofill { box-shadow: 0 0 0 1000px #fff inset; }
 .uiverse-login-submit {
   width: 100%;
   height: 50px;

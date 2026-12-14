@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ref } from 'vue'
+import { requestErrorMessage } from './friendly-errors'
 
 const sessionKey = 'agentreview.session'
 export const token = ref(sessionStorage.getItem(sessionKey))
@@ -26,15 +27,13 @@ client.interceptors.response.use(undefined, async error => {
   if (body instanceof Blob && body.type.includes('json')) {
     try { body = JSON.parse(await body.text()) } catch { body = null }
   }
-  const message = body?.message || (error.response
-    ? `请求失败（${error.response.status}）`
-    : '无法连接评审服务，请检查连接后重试。')
+  const message = requestErrorMessage(body, error.response?.status, error.code)
   throw new Error(message, { cause: error })
 })
 
 export async function api(method, url, data, params) {
   const response = await client.request({ method, url, data, params })
-  if (response.data?.code !== 0) throw new Error(response.data?.message || '评审服务返回异常')
+  if (response.data?.code !== 0) throw new Error(requestErrorMessage(response.data, response.status))
   return response.data.data
 }
 

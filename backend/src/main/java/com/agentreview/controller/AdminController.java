@@ -14,8 +14,7 @@ import com.agentreview.security.LoginUser;
 /**
  * 系统设置查询接口。
  *
- * <p>本接口只返回非敏感信息。模型 API Key 等凭据只来自环境变量，
- * 接口只返回"是否已配置"的布尔值，绝不回显密钥本身。
+ * <p>接口只返回密钥的配置状态，不返回密钥。
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -30,11 +29,11 @@ public class AdminController {
     @GetMapping("/review-mode")
     public Result<Map<String, Object>> reviewMode(@CurrentUser LoginUser user) {
         var choice = sysConfigService.selectedModel(user.userId());
-        boolean configured = choice.provider().configured();
+        boolean configured = sysConfigService.configured(user.userId(), choice.provider());
         return Result.ok(Map.of(
                 "defaultReviewMode", sysConfigService.defaultReviewMode(),
                 "aiModeAvailable", configured,
-                "aiModeUnavailableReason", configured ? "" : "请配置环境变量 " + choice.provider().credential(),
+                "aiModeUnavailableReason", configured ? "" : "请在系统设置中为当前提供方填写 API Key",
                 "provider", choice.provider(),
                 "model", choice.model(),
                 "ruleModeAvailable", true));
@@ -47,7 +46,7 @@ public class AdminController {
 
     @PutMapping("/review-model")
     public Result<SysConfigService.ModelSettings> updateReviewModel(@CurrentUser LoginUser user,
-            @RequestBody SysConfigService.ModelChoice choice) {
+            @RequestBody SysConfigService.ModelUpdate choice) {
         return Result.ok(sysConfigService.saveModel(user.userId(), choice));
     }
 

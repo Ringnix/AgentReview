@@ -160,7 +160,8 @@ class Orchestrator:
         custom = None
         try:
             if request.review_model:
-                custom = configured_client(self._settings, request.review_model)
+                api_key = request._api_key.get_secret_value() if request._api_key else None
+                custom = configured_client(self._settings, request.review_model, api_key)
             client = custom or self._client
             for file in request.files:
                 for start, end in split_ranges(

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr, PrivateAttr
 
 Severity = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
 Category = Literal["BUG", "SECURITY", "PERFORMANCE", "QUALITY"]
@@ -39,6 +39,7 @@ class ReviewRequest(BaseModel):
     files: list[FileInput]
     agents: list[str]
     review_model: str | None = Field(default=None, max_length=140)
+    _api_key: SecretStr | None = PrivateAttr(default=None)
 
 
 class AgentResult(BaseModel):

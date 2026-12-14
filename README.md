@@ -206,7 +206,8 @@ AgentReview/
 | `JWT_SECRET` | **JWT 签名密钥** | 是 |
 | `AI_SERVICE_SHARED_SECRET` | **服务间共享密钥** | 是 |
 | `STORAGE_ROOT` | 上传文件隔离根目录 | 是 |
-| `GLM_API_KEY` / `GLM_BASE_URL` / `GLM_MODEL` | 模型配置 | AI 模式必需 |
+| `GLM_API_KEY` / `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` | 服务端默认模型密钥 | 否 |
+| `REVIEW_CREDENTIAL_SECRET` | 用户模型密钥的加密配置。未设置时使用 `JWT_SECRET` 派生加密密钥 | 否 |
 
 可参考 `backend/.env.example`（只含变量名，不含值）。
 
@@ -237,9 +238,13 @@ Java 单元与集成测试共 183 个用例，全部通过。阶段 6 的用例�
 
 ---
 
+登录后进入「系统设置 → AI 模型配置」，选择智谱 GLM、DeepSeek 或 OpenAI，填写模型 ID 和自己的 API Key。个人密钥优先于同一提供方的服务端默认密钥，按账号和提供方加密保存。请保留用于加密的服务端环境变量，否则现有密钥需要重新填写。
+
 ## 启动前端
 
 后端启动后，在 `frontend` 运行 `npm ci` 和 `npm run dev`。浏览器地址以 Vite 输出为准。开发代理、生产构建和浏览器验收详见[前端说明](frontend/README.md)。
+
+本机 Windows 环境可双击仓库根目录的 `AgentReview.bat`。停止时双击一次，重新启动时再双击一次。启动后打开 `http://127.0.0.1:5173/`。
 
 Windows 可双击 `backend/start.bat` 和 `frontend/start.bat` 启动，对应的 `stop.bat` 用于停止。控制台会保留执行结果，按键后关闭。双击 `backend/start-ai.bat` 可同时启动 Python AI 服务。运行条件见[启停说明](docs/综合拓展/07-部署与验收.md#双击启停)。
 

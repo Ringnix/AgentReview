@@ -1,8 +1,9 @@
 <script setup>
+import BrandLogo from './components/BrandLogo.vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  Activity, Blocks, Braces, ClipboardList, FileCheck2, FolderKanban, LayoutDashboard,
+  Activity, Blocks, ClipboardList, FileCheck2, FolderKanban, LayoutDashboard,
   Menu, ScanLine, Settings2, X,
 } from '@lucide/vue'
 import { ElMessage, notice, confirmation, settleConfirmation } from './ui-feedback'
@@ -17,14 +18,10 @@ const router = useRouter()
 const menuOpen = ref(false)
 const topbarProgress = ref(0)
 const topbarScrollDistance = 144
-let previousScroll = 0
 
 function resizeTopbar() {
   const scroll = Math.max(0, window.scrollY)
-  const delta = scroll - previousScroll
-  previousScroll = scroll
-  topbarProgress.value = scroll === 0 ? 0
-    : Math.max(0, Math.min(1, topbarProgress.value + delta / topbarScrollDistance))
+  topbarProgress.value = Math.min(1, scroll / topbarScrollDistance)
 }
 const nav = [
   { name: 'dashboard', path: '/', label: '工作台', icon: LayoutDashboard },
@@ -35,8 +32,7 @@ const nav = [
   { name: 'reports', path: '/reports', label: '报告与历史', icon: FileCheck2 },
 ]
 onMounted(async () => {
-  previousScroll = Math.max(0, window.scrollY)
-  topbarProgress.value = Math.min(1, previousScroll / topbarScrollDistance)
+  resizeTopbar()
   window.addEventListener('scroll', resizeTopbar, { passive: true })
   if (token.value && !account.value) {
     try { account.value = await api('GET', '/users/me') }
@@ -47,7 +43,6 @@ onBeforeUnmount(() => window.removeEventListener('scroll', resizeTopbar))
 watch(() => route.fullPath, () => {
   menuOpen.value = false
   topbarProgress.value = 0
-  previousScroll = Math.max(0, window.scrollY)
 })
 
 async function logout() {
@@ -69,8 +64,7 @@ async function logout() {
     <button v-if="menuOpen" class="nav-backdrop" aria-label="关闭导航" @click="menuOpen = false" />
     <aside class="sidebar" :class="{ 'sidebar-open': menuOpen }">
       <RouterLink class="brand" to="/">
-        <span class="brand-mark"><Braces :size="23" /></span>
-        <span>AgentReview<small>代码评审工作台</small></span>
+        <BrandLogo />
       </RouterLink>
       <nav aria-label="主导航" class="nav-list">
         <span class="nav-caption">工作空间</span>
@@ -106,7 +100,7 @@ async function logout() {
     </div>
   </div>
   <div v-if="notice" class="review-notice" :class="notice.kind === 'alert' ? 'warning-text' : 'inline-note'" :role="notice.kind">{{ notice.text }}</div>
-  <ReviewDialog :model-value="!!confirmation" :title="confirmation?.title" @update:model-value="settleConfirmation(false)">
+  <ReviewDialog :model-value="!!confirmation" :title="confirmation?.title" :destructive="confirmation?.options.destructive" @update:model-value="settleConfirmation(false)">
     <p>{{ confirmation?.message }}</p>
     <div class="actions form-actions">
       <button class="button button-outline" @click="settleConfirmation(false)">{{ confirmation?.options.cancelButtonText || '取消' }}</button>

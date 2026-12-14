@@ -55,7 +55,7 @@ Invoke-ServiceLock 'backend' {
     $config = @{ DB_HOST = '127.0.0.1'; DB_PORT = '3306'; DB_NAME = 'agent_review' }
     $modelKeys = 'GLM_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY'
     foreach ($name in @('DB_HOST', 'DB_PORT', 'DB_NAME', 'MYSQL_USERNAME', 'MYSQL_PASSWORD',
-        'JWT_SECRET', 'AI_SERVICE_SHARED_SECRET', 'STORAGE_ROOT', 'GLM_BASE_URL', 'GLM_MODEL') + $modelKeys) {
+        'JWT_SECRET', 'AI_SERVICE_SHARED_SECRET', 'STORAGE_ROOT', 'GLM_BASE_URL', 'GLM_MODEL', 'REVIEW_CREDENTIAL_SECRET') + $modelKeys) {
         foreach ($level in 'Process', 'User', 'Machine') {
             $value = [Environment]::GetEnvironmentVariable($name, $level)
             if ($null -ne $value) {
@@ -71,9 +71,6 @@ Invoke-ServiceLock 'backend' {
     }
     if (!$config.ContainsKey('MYSQL_PASSWORD')) {
         throw 'Set MYSQL_PASSWORD in the environment before starting the backend.'
-    }
-    if ($WithAi -and !($modelKeys | Where-Object { ![string]::IsNullOrWhiteSpace($config[$_]) })) {
-        throw 'Set GLM_API_KEY, DEEPSEEK_API_KEY or OPENAI_API_KEY before using -WithAi.'
     }
     if ($WithAi -and $Port -eq $AiPort) {
         throw 'The Java and AI services need different ports.'

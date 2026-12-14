@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, watch } from 'vue'
+import { friendlyDetail } from './friendly-errors'
 
 export function useResource(load, sources = []) {
   const data = ref(null)
@@ -14,7 +15,7 @@ export function useResource(load, sources = []) {
       const result = await load()
       if (current === request) data.value = result
     } catch (failure) {
-      if (current === request) error.value = failure.message
+      if (current === request) error.value = friendlyDetail(failure.message, '暂时无法加载内容，请重试。')
     } finally {
       if (current === request) pending.value = false
     }

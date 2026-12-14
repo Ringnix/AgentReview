@@ -1,6 +1,7 @@
 package com.agentreview.client;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.List;
 
 /**
@@ -25,7 +26,10 @@ public final class AiDtos {
     public record AiSubmitRequest(@JsonProperty("task_id") Long taskId,
                                   @JsonProperty("files") List<AiFileInput> files,
                                   @JsonProperty("agents") List<String> agents,
-                                  @JsonProperty("review_model") String reviewModel) {
+                                  @JsonProperty("review_model") String reviewModel,
+                                  @JsonIgnore String apiKey) {
+        @Override
+        public String toString() { return "AiSubmitRequest[taskId=" + taskId + "]"; }
     }
 
     /** 提交响应。 */

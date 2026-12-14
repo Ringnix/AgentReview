@@ -1,17 +1,23 @@
 <script setup>
+import LoadingLabel from '../components/LoadingLabel.vue'
+import GlassSelect from '../components/GlassSelect.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import ReviewDialog from '../components/ReviewDialog.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, CodeXml, FileCheck2 } from '@lucide/vue'
+import { ArrowLeft, ChevronRight, CodeXml, FileCheck2 } from '@lucide/vue'
 import { ElMessage } from '../ui-feedback'
 import { api } from '../api'
-import { agents, categories, issueStatus, severities } from '../labels'
+import { agents, categories, issueStatus, selectOptions, severities } from '../labels'
 import { useResource } from '../useResource'
 import Pill from '../components/Pill.vue'
 import StateBlock from '../components/StateBlock.vue'
 import SearchField from '../components/SearchField.vue'
 
+const severityOptions = selectOptions(severities, '全部等级')
+const categoryOptions = selectOptions(categories, '全部类别')
+const statusFilters = selectOptions(issueStatus, '全部状态')
+const statusOptions = selectOptions(issueStatus)
 const route = useRoute()
 const page = ref(1)
 const filterPath = ref('')
@@ -76,34 +82,34 @@ async function saveStatus() {
         <h1>{{ taskId() ? `评审结果 #${taskId()}` : '评审结果' }}</h1><p>{{ taskId() ? '按文件、严重程度与处理状态定位问题。' : '选择一个已完成的任务，查看其问题与证据。' }}</p></div>
       <RouterLink v-if="taskId()" class="button button-outline" :to="`/reports/${taskId()}`"><FileCheck2 :size="16" /> 查看报告</RouterLink>
     </header>
-    <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
+    <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
       <section v-if="data" class="panel table-panel">
         <form v-if="taskId()" class="toolbar" role="search" aria-label="评审问题搜索" @submit.prevent="page = 1; filters.filePath = filterPath.trim()">
-          <select v-model="filters.severity" aria-label="严重程度" @change="page = 1"><option value="">全部等级</option><option v-for="(label, key) in severities" :key="key" :value="key">{{ label }}</option></select>
-          <select v-model="filters.category" aria-label="问题类别" @change="page = 1"><option value="">全部类别</option><option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option></select>
-          <select v-model="filters.status" aria-label="问题状态" @change="page = 1"><option value="">全部状态</option><option v-for="(label, key) in issueStatus" :key="key" :value="key">{{ label }}</option></select>
+          <GlassSelect v-model="filters.severity" label="严重程度" :options="severityOptions" @change="page = 1" />
+          <GlassSelect v-model="filters.category" label="问题类别" :options="categoryOptions" @change="page = 1" />
+          <GlassSelect v-model="filters.status" label="问题状态" :options="statusFilters" @change="page = 1" />
           <SearchField v-model="filterPath" type="search" aria-label="文件路径" placeholder="按文件路径搜索" submit-label="搜索" />
         </form>
         <StateBlock v-if="!data.records.length" empty :message="taskId() ? '没有符合条件的问题' : '还没有已完成的任务'" />
-        <div v-else class="table-scroll">
+        <div v-else class="table-scroll" tabindex="0" role="region" :aria-label="taskId() ? '评审问题列表' : '已完成评审列表'">
           <table class="data-table" v-if="taskId()">
             <thead><tr><th>问题</th><th>类别</th><th>严重程度</th><th>状态</th><th>证据</th></tr></thead>
-            <tbody><tr v-for="item in data.records" :key="item.issueId">
-              <td><button class="table-primary text-button" @click="inspect(item.issueId)">{{ item.title }}</button><code class="table-sub">{{ item.filePath }}:{{ item.startLine }}</code></td>
+            <tbody><tr v-for="item in data.records" :key="item.issueId" class="linked-table-row">
+              <td><button type="button" class="table-primary issue-row-button row-link" @click="inspect(item.issueId)">{{ item.title }}</button><code class="table-sub">{{ item.filePath }}:{{ item.startLine }}</code></td>
               <td>{{ categories[item.category] || item.category }}</td><td><Pill :value="item.severity" :label="severities[item.severity]" /></td><td>{{ issueStatus[item.status] || item.status }}</td>
               <td><Pill v-if="needsReview(item)" value="WARNING" label="待人工确认" /><span v-else class="muted">已核验</span></td>
             </tr></tbody>
           </table>
           <table class="data-table" v-else>
-            <thead><tr><th>任务</th><th>问题数</th><th>操作</th></tr></thead>
-            <tbody><tr v-for="task in data.records" :key="task.taskId"><td>{{ task.projectName || '评审任务' }} #{{ task.taskId }}</td><td>{{ task.issueCount }}</td><td><RouterLink class="table-primary" :to="`/results/${task.taskId}`">查看问题</RouterLink></td></tr></tbody>
+            <thead><tr><th>任务</th><th>问题数</th><th>操作</th><th><span class="sr-only">查看详情</span></th></tr></thead>
+            <tbody><tr v-for="task in data.records" :key="task.taskId" class="linked-table-row"><td>{{ task.projectName || '评审任务' }} #{{ task.taskId }}</td><td>{{ task.issueCount }}</td><td><RouterLink class="table-primary row-link" :to="`/results/${task.taskId}`">查看问题</RouterLink></td><td><ChevronRight class="row-chevron" :size="18" aria-hidden="true" /></td></tr></tbody>
           </table>
         </div>
         <ReviewPagination v-if="data.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.total" />
       </section>
     </StateBlock>
     <ReviewDialog v-model="drawer" title="问题详情" size="min(100vw, 720px)" @closed="issueId = null">
-      <StateBlock :error="issue.error.value" :busy="issue.pending.value && !issue.data.value" @retry="issue.refresh">
+      <StateBlock :error="issue.error.value" :busy="issue.pending.value && !issue.data.value" :refreshing="issue.pending.value && !!issue.data.value" @retry="issue.refresh">
         <div v-if="issue.data.value" class="issue-detail stack-form">
           <div class="actions"><Pill :value="issue.data.value.severity" :label="severities[issue.data.value.severity]" /><Pill v-if="needsReview(issue.data.value)" value="WARNING" label="待人工确认" /></div>
           <h2>{{ issue.data.value.title }}</h2>
@@ -113,7 +119,7 @@ async function saveStatus() {
           <section><h3>证据</h3><pre class="evidence" v-if="issue.data.value.evidence">{{ issue.data.value.evidence }}</pre><p v-else class="muted">该问题未提供代码证据。</p></section>
           <button v-if="sourceFile" class="button button-outline align-start" @click="fileId = sourceFile.fileId"><CodeXml :size="17" /> 定位源码行</button>
           <p v-else-if="submission.error.value" class="warning-text">{{ submission.error.value }} <button class="text-button" @click="submission.refresh">重新加载源码目录</button></p>
-          <StateBlock v-if="fileId" :error="source.error.value" :busy="source.pending.value && !source.data.value" @retry="source.refresh">
+          <StateBlock v-if="fileId" :error="source.error.value" :busy="source.pending.value && !source.data.value" :refreshing="source.pending.value && !!source.data.value" @retry="source.refresh">
             <div v-if="source.data.value" class="source-view">
               <div ref="codePanel" class="code-scroll" tabindex="0" aria-label="源码">
                 <div v-for="(line, index) in lineEntries" :key="index" class="code-line" :data-current="index + 1 === issue.data.value.startLine" :class="{ highlight: index + 1 >= issue.data.value.startLine && index + 1 <= issue.data.value.endLine }"><span>{{ index + 1 }}</span><code>{{ line || ' ' }}</code></div>
@@ -123,9 +129,13 @@ async function saveStatus() {
           </StateBlock>
           <section><h3>修改建议</h3><p>{{ issue.data.value.suggestion || '暂无修改建议。' }}</p></section>
           <section><h3>评审来源</h3><p>{{ issue.data.value.sources.map(item => agents[item.agentName] || item.agentName).join('、') || '—' }}<span v-if="issue.data.value.confidence != null">　置信度 {{ Math.round(issue.data.value.confidence * 100) }}%</span></p></section>
-          <form class="inline-form" @submit.prevent="saveStatus"><label>处理状态<select v-model="selectedStatus"><option v-for="(label, key) in issueStatus" :key="key" :value="key">{{ label }}</option></select></label><button class="button button-primary" :disabled="saving || selectedStatus === issue.data.value.status">保存状态</button></form>
+          <form class="inline-form" @submit.prevent="saveStatus"><GlassSelect v-model="selectedStatus" label="处理状态" show-label :options="statusOptions" :disabled="saving" /><button class="button button-primary" :disabled="saving || selectedStatus === issue.data.value.status"><LoadingLabel :busy="saving" pending-text="正在保存状态…">保存状态</LoadingLabel></button></form>
         </div>
       </StateBlock>
     </ReviewDialog>
   </div>
 </template>
+
+<style scoped>
+.issue-row-button { background: transparent; border: 0; padding: 0; text-align: start; }
+</style>

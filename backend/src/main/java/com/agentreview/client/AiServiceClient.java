@@ -44,6 +44,9 @@ public class AiServiceClient {
         try {
             AiDtos.AiSubmitResponse response = restClient.post()
                     .uri("/internal/reviews")
+                    .headers(headers -> {
+                        if (request.apiKey() != null) headers.set("X-Review-Api-Key", request.apiKey());
+                    })
                     .body(request)
                     .retrieve()
                     .body(AiDtos.AiSubmitResponse.class);
@@ -52,9 +55,8 @@ public class AiServiceClient {
             }
             return response;
         } catch (RestClientException e) {
-            log.error("提交 AI 评审失败 taskId={} reason={}", request.taskId(), e.getMessage());
-            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE,
-                    "AI 服务不可用：" + e.getMessage());
+            log.error("提交 AI 评审失败 taskId={} error={}", request.taskId(), e.getClass().getSimpleName());
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI 服务不可用");
         }
     }
 

@@ -1,8 +1,11 @@
 <script setup>
+import MarkdownExportButton from '../components/MarkdownExportButton.vue'
+import { readableTaskText } from '../friendly-errors'
+import ReportDateRange from '../components/ReportDateRange.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import { reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Download, ListChecks } from '@lucide/vue'
+import { ArrowLeft, ChevronRight, ListChecks } from '@lucide/vue'
 import { ElMessage } from '../ui-feedback'
 import { api, downloadReport } from '../api'
 import { agents, categories, conclusions, dateTime, modes, severities } from '../labels'
@@ -15,23 +18,30 @@ const route = useRoute()
 const page = ref(1)
 const form = reactive({ keyword: '', from: '', to: '' })
 const filters = ref({})
-const downloading = ref(false)
+const exportState = ref('ready')
 const id = () => route.params.id
 const { data, pending, error, refresh } = useResource(() => id()
   ? api('GET', `/reports/${id()}`)
   : api('GET', '/reports', null, { ...filters.value, current: page.value, pageSize: 10 }),
 [id, page, filters])
-watch(id, () => { page.value = 1 })
+watch(id, () => { page.value = 1; exportState.value = 'ready' })
 
 function filter() {
   page.value = 1
   filters.value = { keyword: form.keyword.trim() || undefined, from: form.from || undefined, to: form.to || undefined }
 }
 async function download() {
-  downloading.value = true
-  try { await downloadReport(id()) }
-  catch (failure) { ElMessage.error(failure.message) }
-  finally { downloading.value = false }
+  if (exportState.value === 'busy') return
+  const taskId = id()
+  exportState.value = 'busy'
+  try {
+    await downloadReport(taskId)
+    if (id() === taskId) exportState.value = 'done'
+  } catch (failure) {
+    if (id() !== taskId) return
+    exportState.value = 'ready'
+    ElMessage.error(failure.message)
+  }
 }
 </script>
 
@@ -40,21 +50,20 @@ async function download() {
     <header class="page-heading">
       <div><RouterLink v-if="id()" to="/reports" class="back-link"><ArrowLeft :size="15" /> 返回报告历史</RouterLink>
         <h1>{{ id() ? `评审报告 #${id()}` : '报告与历史' }}</h1><p>{{ id() ? '查看评审结论、覆盖范围与问题统计。' : '按关键词或日期查询已生成的报告。' }}</p></div>
-      <button v-if="id() && data" class="button button-primary" :disabled="downloading" @click="download"><Download :size="17" /> {{ downloading ? '正在导出…' : '导出 Markdown' }}</button>
+      <MarkdownExportButton v-if="id() && data" :state="exportState" @click="download" />
     </header>
-    <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
+    <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
       <section v-if="data && !id()" class="panel table-panel">
         <form class="toolbar report-filters" role="search" aria-label="历史报告查询" @submit.prevent="filter">
-          <label>开始日期<input v-model="form.from" type="date" :max="form.to || undefined"></label>
-          <label>结束日期<input v-model="form.to" type="date" :min="form.from || undefined"></label>
+          <ReportDateRange v-model:from="form.from" v-model:to="form.to" />
           <SearchField v-model="form.keyword" type="search" maxlength="200" aria-label="报告关键词" placeholder="搜索项目名称、说明或文件" submit-label="搜索" />
         </form>
         <StateBlock v-if="!data.records.length" empty message="没有符合条件的报告" />
-        <div v-else class="table-scroll"><table class="data-table">
-          <thead><tr><th>项目与任务</th><th>模式</th><th>结论</th><th>问题数</th><th>生成时间</th></tr></thead>
-          <tbody><tr v-for="report in data.records" :key="report.reportId">
-            <td><RouterLink class="table-primary" :to="`/reports/${report.taskId}`">{{ report.projectName || '评审报告' }}</RouterLink><span class="table-sub">任务 #{{ report.taskId }}</span></td>
-            <td>{{ modes[report.reviewMode] }}</td><td><Pill :value="report.conclusion" :label="conclusions[report.conclusion]" /></td><td>{{ report.issueCount }}</td><td>{{ dateTime(report.generatedAt) }}</td>
+        <div v-else class="table-scroll" tabindex="0" role="region" aria-label="评审报告列表"><table class="data-table">
+          <thead><tr><th>项目与任务</th><th>模式</th><th>结论</th><th>问题数</th><th>生成时间</th><th><span class="sr-only">查看详情</span></th></tr></thead>
+          <tbody><tr v-for="report in data.records" :key="report.reportId" class="linked-table-row">
+            <td><RouterLink class="table-primary row-link" :to="`/reports/${report.taskId}`">{{ report.projectName || '评审报告' }}</RouterLink><span class="table-sub">任务 #{{ report.taskId }}</span></td>
+            <td>{{ modes[report.reviewMode] }}</td><td><Pill :value="report.conclusion" :label="conclusions[report.conclusion]" /></td><td>{{ report.issueCount }}</td><td>{{ dateTime(report.generatedAt) }}</td><td><ChevronRight class="row-chevron" :size="18" aria-hidden="true" /></td>
           </tr></tbody>
         </table></div>
         <ReviewPagination v-if="data.total > 10" v-model:current-page="page" class="pagination" :page-size="10" :total="data.total" />
@@ -64,7 +73,7 @@ async function download() {
           <header class="panel-heading"><div><h2>评审结论</h2><p>{{ modes[data.reviewMode] }} · {{ dateTime(data.generatedAt) }}</p></div><Pill :value="data.conclusion" :label="conclusions[data.conclusion]" /></header>
           <div class="detail-body stack-form">
             <p class="report-summary">{{ data.summary || '暂无结论摘要。' }}</p>
-            <p v-if="data.coverageNote" class="warning-text" role="status">{{ data.coverageNote }}</p>
+            <p v-if="data.coverageNote" class="warning-text" role="status">{{ readableTaskText(data.coverageNote, '部分评审维度未完成。') }}</p>
             <RouterLink class="button button-outline align-start" :to="`/results/${id()}`"><ListChecks :size="16" /> 查看问题与修复建议</RouterLink>
           </div>
         </section>

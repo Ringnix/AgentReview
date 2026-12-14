@@ -72,3 +72,34 @@ def test_status_should_reject_without_secret():
     response = client.get("/internal/reviews/100")
 
     assert response.status_code == 401
+
+
+def test_personal_key_reaches_model_client_without_being_returned(monkeypatch):
+    from unittest.mock import Mock
+
+    model = Mock()
+    model.chat.return_value = ('{"issues":[]}', 2, 1)
+    factory = Mock(return_value=model)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "fixture-server-key")
+    monkeypatch.setattr("app.llm.GlmClient", factory)
+    key = "fixture-personal-key"
+    headers = {"X-Shared-Secret": SECRET, "X-Review-Api-Key": key}
+    submitted = client.post(
+        "/internal/reviews",
+        headers=headers,
+        json={
+            "task_id": 101,
+            "files": [{"file_id": 1, "file_path": "A.java",
+                       "content": "public class A {}", "line_count": 1}],
+            "agents": ["BugAgent"],
+            "review_model": "DEEPSEEK:deepseek-chat",
+        },
+    )
+    assert submitted.status_code == 200
+    status = client.get("/internal/reviews/101", headers={"X-Shared-Secret": SECRET})
+    assert status.json()["agents"][0]["status"] == "SUCCESS"
+    settings, provider = factory.call_args.args
+    assert provider == "DEEPSEEK"
+    assert settings.glm_api_key == key
+    assert settings.glm_model == "deepseek-chat"
+    assert key not in submitted.text and key not in status.text

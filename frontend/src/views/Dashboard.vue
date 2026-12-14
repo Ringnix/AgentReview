@@ -55,7 +55,7 @@ const severityMax = computed(() => Math.max(1, ...severityRows.value.map(row => 
       </RouterLink>
     </div>
 
-    <StateBlock :error="error" :busy="pending && !data" @retry="refresh">
+    <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
       <div v-if="data" class="page-flow compact-flow">
         <div class="chart-grid">
           <section class="panel chart-panel">

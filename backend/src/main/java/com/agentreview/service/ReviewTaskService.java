@@ -109,7 +109,7 @@ public class ReviewTaskService {
         task.setReviewMode(reviewMode);
         if ("AI".equals(reviewMode)) {
             var model = sysConfigService.selectedModel(userId);
-            sysConfigService.requireConfigured(model);
+            sysConfigService.requireConfigured(userId, model);
             task.setReviewModel(model.snapshot());
         }
         task.setScopeType(scopeType);
@@ -179,7 +179,7 @@ public class ReviewTaskService {
     }
 
     @Transactional
-    public void retry(Long userId, Long taskId, List<String> requestedAgents) {
+    public void retry(Long userId, Long taskId, List<String> requestedAgents, boolean aggregateOnly) {
         ReviewTask task = requireOwned(userId, taskId);
         List<AgentExecution> executions = agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>().eq(AgentExecution::getTaskId, taskId));
@@ -189,19 +189,28 @@ public class ReviewTaskService {
                 && !("COMPLETED".equals(task.getStatus()) && !failed.isEmpty())) {
             throw new BizException(ErrorCode.ILLEGAL_STATE);
         }
-        List<String> agents = requestedAgents == null || requestedAgents.isEmpty()
+        if (aggregateOnly && (!"FAILED".equals(task.getStatus()) || executions.isEmpty()
+                || executions.stream().anyMatch(agent -> !"SUCCESS".equals(agent.getStatus())))) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE, "只有所有维度成功的失败任务可单独重试汇总");
+        }
+        List<String> agents = aggregateOnly ? List.of() : requestedAgents == null || requestedAgents.isEmpty()
                 ? splitAgents(task.getEnabledAgents()) : requestedAgents;
         if (requestedAgents != null && !requestedAgents.isEmpty() && !failed.containsAll(agents)) {
             throw new BizException(ErrorCode.ILLEGAL_STATE, "只能指定失败的 Agent");
         }
-        if ("AI".equals(task.getReviewMode())) {
-            sysConfigService.requireConfigured(sysConfigService.readChoice(task.getReviewModel()));
+        String snapshot = task.getReviewModel();
+        boolean ai = "AI".equals(task.getReviewMode());
+        if (ai && !aggregateOnly) {
+            var model = sysConfigService.readChoice(snapshot);
+            sysConfigService.requireConfigured(userId, model);
+            snapshot = model.snapshot();
         }
         int changed = taskMapper.update(null, new LambdaUpdateWrapper<ReviewTask>()
                 .eq(ReviewTask::getId, taskId)
                 .eq(ReviewTask::getStatus, task.getStatus())
                 .eq(ReviewTask::getRunVersion, task.getRunVersion())
                 .set(ReviewTask::getRunVersion, task.getRunVersion() + 1)
+                .set(ai && !aggregateOnly && task.getReviewModel() == null, ReviewTask::getReviewModel, snapshot)
                 .set(ReviewTask::getStatus, "PENDING")
                 .set(ReviewTask::getStartedAt, null)
                 .set(ReviewTask::getFinishedAt, null)
@@ -212,7 +221,8 @@ public class ReviewTaskService {
         if (changed == 0) {
             throw new BizException(ErrorCode.ILLEGAL_STATE);
         }
-        agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
+        if (!aggregateOnly) {
+            agentExecutionMapper.update(null, new LambdaUpdateWrapper<AgentExecution>()
                 .eq(AgentExecution::getTaskId, taskId)
                 .in(AgentExecution::getAgentName, agents)
                 .set(AgentExecution::getStatus, "PENDING")
@@ -224,7 +234,8 @@ public class ReviewTaskService {
                 .set(AgentExecution::getErrorCode, null)
                 .set(AgentExecution::getErrorMessage, null)
                 .set(AgentExecution::getRawResult, null));
-        writeLog(taskId, "DISPATCH", "INFO", null, "重试 Agent：" + String.join(",", agents));
+        }
+        writeLog(taskId, "DISPATCH", "INFO", null, aggregateOnly ? "重试结果汇总" : "重试 Agent：" + String.join(",", agents));
         dispatchAfterCommit(taskId);
     }
 

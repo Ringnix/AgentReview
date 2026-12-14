@@ -37,6 +37,8 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
@@ -142,6 +144,7 @@ public class ReviewTaskExecutor {
         if (task == null) {
             return;
         }
+        boolean aggregating = false;
         try {
             List<CodeContext> contexts = loadContexts(task);
             if (contexts.isEmpty()) {
@@ -155,10 +158,11 @@ public class ReviewTaskExecutor {
             List<RawIssue> rawIssues = runAgents(task, contexts);
 
             if (rawIssues.isEmpty() && allAgentsFailed(taskId)) {
-                fail(task, "ALL_AGENTS_FAILED", "全部 Agent 执行失败", startedAt);
+                fail(task, "ALL_AGENTS_FAILED", agentFailureMessage(taskId), startedAt);
                 return;
             }
 
+            aggregating = true;
             changeStage(task, "AGGREGATING", startedAt);
             Map<String, CodeContext> ctxMap = FusionService.indexContexts(contexts);
             FusionService.FusionResult fused = fusionService.fuse(rawIssues, ctxMap);
@@ -179,7 +183,8 @@ public class ReviewTaskExecutor {
             fail(task, e.getErrorCode().name(), e.getMessage(), startedAt);
         } catch (Exception e) {
             log.error("任务执行异常 taskId={}", taskId, e);
-            fail(task, "INTERNAL_ERROR", "任务执行异常", startedAt);
+            fail(task, aggregating ? "AGGREGATION_ERROR" : "INTERNAL_ERROR",
+                    aggregating ? "评审结果汇总失败，可重新汇总或查看执行日志。" : "任务处理失败，请查看执行日志。", startedAt);
         }
     }
 
@@ -289,6 +294,15 @@ public class ReviewTaskExecutor {
         return objectMapper.readValue(execution.getRawResult(), new TypeReference<List<RawIssue>>() {});
     }
 
+    private String agentFailureMessage(Long taskId) {
+        var reasons = agentExecutionMapper.selectList(new LambdaQueryWrapper<AgentExecution>()
+                        .eq(AgentExecution::getTaskId, taskId)).stream()
+                .map(AgentExecution::getErrorMessage).filter(message -> message != null && !message.isBlank())
+                .distinct().limit(3).toList();
+        return reasons.isEmpty() ? "所有评审维度均未完成，请查看执行日志。"
+                : "所有评审维度均未完成：" + truncate(String.join("；", reasons), 240);
+    }
+
     private boolean allAgentsFailed(Long taskId) {
         List<AgentExecution> executions = agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>().eq(AgentExecution::getTaskId, taskId));
@@ -364,9 +378,10 @@ public class ReviewTaskExecutor {
             issue.setUpdatedAt(now);
             issueMapper.insert(issue);
 
+            Set<Long> linkedExecutions = new HashSet<>();
             for (FusedIssue.SourceRef source : fusedIssue.sources()) {
                 Long executionId = agentExecutionIds.get(source.agentName());
-                if (executionId == null) {
+                if (executionId == null || !linkedExecutions.add(executionId)) {
                     continue;
                 }
                 IssueAgentRelation relation = new IssueAgentRelation();
