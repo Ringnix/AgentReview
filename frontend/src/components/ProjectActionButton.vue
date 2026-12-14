@@ -5,13 +5,13 @@ From Uiverse.io by aaronross1 - https://uiverse.io/aaronross1/kind-bobcat-81
 MIT License, Copyright (c) aaronross1
 -->
 <script setup>
-defineProps({ destructive: Boolean })
+defineProps({ destructive: Boolean, label: String, disabled: Boolean })
 </script>
 
 <template>
-  <button type="button" class="project-action" :class="{ 'project-action-delete': destructive }"
-    :aria-label="destructive ? '删除' : '编辑'">
-    <span class="project-action-text" aria-hidden="true">{{ destructive ? '删除' : '编辑' }}</span>
+  <button type="button" class="project-action" :class="{ 'project-action-delete': destructive, 'project-action-labeled': label }"
+    :disabled="disabled" :aria-label="label || (destructive ? '删除' : '编辑')">
+    <span class="project-action-text" aria-hidden="true">{{ label || (destructive ? '删除' : '编辑') }}</span>
     <svg v-if="destructive" viewBox="0 0 448 512" aria-hidden="true">
       <path d="M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z" />
     </svg>
@@ -49,12 +49,30 @@ defineProps({ destructive: Boolean })
   transform: translateY(-22px);
   transition: opacity .24s ease, transform .3s ease;
 }
-.project-action:is(:hover, :focus-visible) { width: var(--action-width); background: var(--accent-hover); }
+.project-action:not(:disabled):is(:hover, :focus-visible) { width: var(--action-width); background: var(--accent-hover); }
 .project-action:not(.project-action-delete):is(:hover, :focus-visible) .project-action-text { opacity: 1; transform: translateX(-12px); }
 .project-action:not(.project-action-delete):is(:hover, :focus-visible) svg { transform: translateX(18px) rotate(360deg); }
-.project-action-delete:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--high) 86%, black); }
-.project-action-delete:is(:hover, :focus-visible) .project-action-text { opacity: 1; transform: translateY(-3px); }
-.project-action-delete:is(:hover, :focus-visible) svg { transform: translateY(24px) scale(2); }
+.project-action-delete:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--high) 86%, black); }
+.project-action-delete:not(:disabled):is(:hover, :focus-visible) .project-action-text { opacity: 1; transform: translateY(-3px); }
+.project-action-delete:not(:disabled):is(:hover, :focus-visible) svg { transform: translateY(24px) scale(2); }
+.project-action-labeled {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  height: var(--project-action-height, 42px);
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+.project-action-labeled:not(:disabled):is(:hover, :focus-visible) { width: auto; }
+.project-action-labeled .project-action-text,
+.project-action-labeled:not(:disabled):is(:hover, :focus-visible) .project-action-text {
+  position: static;
+  opacity: 1;
+  transform: none;
+}
+.project-action-labeled:not(:disabled):is(:hover, :focus-visible) svg { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .project-action, .project-action svg, .project-action-text { transition: none; }
 }

@@ -125,7 +125,7 @@
 | 40901 | 409 | 用户名已存在 | 注册时 |
 | 40902 | 409 | 存在关联数据，无法删除 | 删除有任务的提交 |
 | **42201** | 422 | 当前状态不允许该操作 | 取消已完成任务、重试运行中任务 |
-| 42202 | 422 | 评审模式不可用 | 选 AI 模式但 `GLM_API_KEY` 未配置 |
+| 42202 | 422 | 评审模式不可用 | 所选提供方缺少个人密钥和服务端默认密钥 |
 | 42203 | 422 | 未选择任何 Agent | 显式传空列表 |
 | 42204 | 422 | 提交中无可评审的 Java 文件 | 提交内容无 `.java` |
 | 42901 | 429 | 请求过于频繁 | 登录失败次数过多、接口限流 |
@@ -483,7 +483,7 @@
 { "agentNames": ["SecurityAgent"] }
 ```
 
-`agentNames` 为空表示重试整个任务。**重试沿用原 `reviewMode`，不可更改。**
+`agentNames` 为空且 `aggregateOnly` 缺省或为 `false` 时重试整个任务。发送 `{ "aggregateOnly": true }` 可在任务为 `FAILED` 且全部维度为 `SUCCESS` 时仅重试汇总，复用保存的结果。重试沿用原 `reviewMode`，AI 模式下沿用任务快照中的提供方与模型 ID。
 传入名称时仅接受原任务中处于 `FAILED` 的 Agent。重试沿用原任务 ID 和代码提交，已有成功结果会参与重新融合。旧的规则任务若没有保存检测器原始结果，会重新计算该结果。取消与重试成功均返回统一成功响应，前端可继续轮询原任务详情。
 
 **可取消状态：** `PENDING`、`PREPROCESSING`、`REVIEWING`。其他状态返回 `42201`。
@@ -676,15 +676,14 @@
 | `agents` | `successRate` 保留两位小数；`avgDurationMs` 仅统计有耗时的执行记录，无数据时为 `null`；`issueCount` 按来源分别计数，多来源问题会被多个 Agent 各计一次 |
 | `recentTasks` | 最多 5 条，按创建时间倒序 |
 
-### 3.9 管理端
+### 3.9 评审设置
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| GET | `/api/admin/model-config` | ADMIN | 返回模型配置，**不含密钥** |
-| PUT | `/api/admin/model-config` | ADMIN | 更新模型名、base URL 等非敏感项 |
-| GET | `/api/admin/review-mode` | 登录 | 查询默认评审模式与可用性 |
-| PUT | `/api/admin/review-mode` | ADMIN | 设置默认评审模式 |
-| GET | `/api/admin/logs` | ADMIN | 系统运行日志（分页） |
+| GET | `/api/admin/model-config` | 登录 | 查询服务端默认 GLM 配置与密钥状态 |
+| GET | `/api/admin/review-mode` | 登录 | 查询默认模式、当前账号所选模型及其可用性 |
+| GET | `/api/admin/review-model` | 登录 | 读取当前账号的模型与各提供方密钥状态 |
+| PUT | `/api/admin/review-model` | 登录 | 保存当前账号的提供方、模型及可选个人密钥 |
 
 **GET /api/admin/model-config 响应 `data`：**
 
@@ -697,9 +696,9 @@
 }
 ```
 
-> **`apiKeyConfigured` 只返回布尔值，绝不返回密钥本身或其片段。** 密钥只来自环境变量 `GLM_API_KEY`，管理端无法修改。
+`apiKeyConfigured` 仅表示服务端默认 GLM 密钥是否可用。
 
-**PUT /api/admin/review-mode 请求：** `{ "defaultReviewMode": "RULE" }`
+`PUT /api/admin/review-model` 接受 `provider`（`GLM`、`DEEPSEEK` 或 `OPENAI`）与 `model`。提供 `apiKey` 会新增或替换该提供方的个人密钥。省略或留空会保留原值，`removeApiKey: true` 会移除该提供方的个人密钥。设置密钥和移除密钥不能同时请求。GET 与 PUT 响应均包含 `selected` 和 `providers`。`selected` 包含 `provider`、`model`；`providers[]` 包含 `provider`、`credential`（默认环境变量名称）、`configured` 和 `personalKey`。响应不返回密钥正文。
 
 **GET /api/admin/review-mode 响应 `data`：**
 
@@ -707,12 +706,14 @@
 {
   "defaultReviewMode": "AI",
   "aiModeAvailable": true,
-  "aiModeUnavailableReason": null,
+  "aiModeUnavailableReason": "",
+  "provider": "GLM",
+  "model": "glm-4-flash",
   "ruleModeAvailable": true
 }
 ```
 
-**错误：** `40302` 非管理员
+**错误：** `40101` 登录失效或未登录，`40001` 配置值不合法
 
 ---
 
@@ -720,7 +721,7 @@
 
 ### 4.1 Java → Python
 
-**统一请求头：** `X-Shared-Secret: <AI_SERVICE_SHARED_SECRET>`
+**任务请求认证：** `X-Shared-Secret: <AI_SERVICE_SHARED_SECRET>`。Java 提交评审时可额外发送 `X-Review-Api-Key`，供本次执行使用。健康检查可在回环地址直接访问。
 
 #### POST /internal/reviews
 

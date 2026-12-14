@@ -17,6 +17,7 @@ watch(open, async value => {
   if (!value && dialog.value.open) dialog.value.close()
 }, { immediate: true })
 function closed() {
+  if (dialog.value?.open) return
   open.value = false
   emit('closed')
 }
@@ -40,7 +41,24 @@ function closed() {
 
 <style scoped>
 .review-dialog { width: var(--dialog-width, min(92vw, 480px)); max-width: 100vw; max-height: 92dvh; padding: 0; color: var(--ink-1); }
-.review-dialog::backdrop { background: #12121266; }
+.review-dialog {
+  opacity: 0;
+  translate: var(--dialog-from-x, 0) var(--dialog-from-y, 8px);
+  scale: var(--dialog-from-scale, .98);
+  transition: opacity .18s ease, translate .2s ease, scale .2s ease,
+    display .2s allow-discrete, overlay .2s allow-discrete;
+}
+.review-dialog[open] { opacity: 1; translate: 0 0; scale: 1; }
+.review-dialog:not([open]) { pointer-events: none; }
+.review-dialog::backdrop {
+  background: transparent;
+  transition: background .2s ease, display .2s allow-discrete, overlay .2s allow-discrete;
+}
+.review-dialog[open]::backdrop { background: #12121266; }
+@starting-style {
+  .review-dialog[open] { opacity: 0; translate: var(--dialog-from-x, 0) var(--dialog-from-y, 8px); scale: var(--dialog-from-scale, .98); }
+  .review-dialog[open]::backdrop { background: transparent; }
+}
 .delete-dialog { width: min(360px, calc(100vw - 32px)); border-radius: 20px; box-shadow: 20px 20px 30px #0002; }
 .delete-dialog .review-dialog-content { position: relative; padding: 24px; }
 .delete-dialog .panel-heading { padding: 0 30px 5px 0; border: 0; }
@@ -51,5 +69,5 @@ function closed() {
 .delete-dialog :deep(.button-outline) { background: var(--panel-2); border-color: transparent; }
 .delete-dialog :deep(.button-primary) { background: var(--high); border-color: transparent; }
 .delete-dialog :deep(.button-primary:hover) { background: color-mix(in srgb, var(--high) 86%, black); }
-.review-dialog-side { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; }
+.review-dialog-side { --dialog-from-x: 20px; --dialog-from-y: 0px; --dialog-from-scale: 1; margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; }
 </style>

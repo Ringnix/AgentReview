@@ -48,5 +48,5 @@ client      → Python AI 服务客户端
 - 金额、比例等精确数值用 `BigDecimal`，不用 `double`
 - 写操作加 `@Transactional`
 - 异常不吞、不外抛 SQL 与堆栈；日志带 traceId，不记录敏感值
-- 数据库密码、JWT 密钥、共享密钥和模型 Key 通过环境变量配置
+- 数据库密码、JWT 签名密钥和服务间共享密钥通过环境变量配置。个人模型 Key 按账号和提供方加密写入 `review_credential`，同提供方的环境变量作为可选默认值。
 - 统计聚合统一走 `DashboardMapper` 的参数化 `@Select`，不在 Java 侧全量加载后统计

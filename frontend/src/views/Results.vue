@@ -119,7 +119,8 @@ async function saveStatus() {
           <section><h3>证据</h3><pre class="evidence" v-if="issue.data.value.evidence">{{ issue.data.value.evidence }}</pre><p v-else class="muted">该问题未提供代码证据。</p></section>
           <button v-if="sourceFile" class="button button-outline align-start" @click="fileId = sourceFile.fileId"><CodeXml :size="17" /> 定位源码行</button>
           <p v-else-if="submission.error.value" class="warning-text">{{ submission.error.value }} <button class="text-button" @click="submission.refresh">重新加载源码目录</button></p>
-          <StateBlock v-if="fileId" :error="source.error.value" :busy="source.pending.value && !source.data.value" :refreshing="source.pending.value && !!source.data.value" @retry="source.refresh">
+          <Transition name="surface-reveal"><div v-if="fileId">
+          <StateBlock :error="source.error.value" :busy="source.pending.value && !source.data.value" :refreshing="source.pending.value && !!source.data.value" @retry="source.refresh">
             <div v-if="source.data.value" class="source-view">
               <div ref="codePanel" class="code-scroll" tabindex="0" aria-label="源码">
                 <div v-for="(line, index) in lineEntries" :key="index" class="code-line" :data-current="index + 1 === issue.data.value.startLine" :class="{ highlight: index + 1 >= issue.data.value.startLine && index + 1 <= issue.data.value.endLine }"><span>{{ index + 1 }}</span><code>{{ line || ' ' }}</code></div>
@@ -127,6 +128,7 @@ async function saveStatus() {
               <p v-if="source.data.value.contentTruncated" class="muted">仅展示服务端返回的源码预览。</p>
             </div>
           </StateBlock>
+          </div></Transition>
           <section><h3>修改建议</h3><p>{{ issue.data.value.suggestion || '暂无修改建议。' }}</p></section>
           <section><h3>评审来源</h3><p>{{ issue.data.value.sources.map(item => agents[item.agentName] || item.agentName).join('、') || '—' }}<span v-if="issue.data.value.confidence != null">　置信度 {{ Math.round(issue.data.value.confidence * 100) }}%</span></p></section>
           <form class="inline-form" @submit.prevent="saveStatus"><GlassSelect v-model="selectedStatus" label="处理状态" show-label :options="statusOptions" :disabled="saving" /><button class="button button-primary" :disabled="saving || selectedStatus === issue.data.value.status"><LoadingLabel :busy="saving" pending-text="正在保存状态…">保存状态</LoadingLabel></button></form>

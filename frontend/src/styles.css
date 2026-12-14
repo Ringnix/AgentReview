@@ -134,6 +134,17 @@ code, .code-input, .code-scroll, .path-tag { font-family: "Cascadia Code", "SFMo
 .main-content { width: min(100%, 1480px); margin-inline: auto; padding: 28px clamp(18px, 3vw, 42px) 46px; }
 .main-content:focus { outline: none; }
 .page-flow { display: grid; gap: 20px; }
+
+.page-view-enter-active, .page-view-leave-active,
+.surface-reveal-enter-active, .surface-reveal-leave-active {
+  transition: opacity .16s ease, transform .18s ease;
+}
+.page-view-leave-active { transition-duration: .12s; }
+.page-view-enter-from, .page-view-leave-to,
+.surface-reveal-enter-from, .surface-reveal-leave-to { opacity: 0; transform: translateY(6px); }
+.surface-fade-enter-active, .surface-fade-leave-active { transition: opacity .2s ease; }
+.surface-fade-enter-from, .surface-fade-leave-to { opacity: 0; }
+.surface-fade-leave-active { pointer-events: none; }
 .compact-flow { gap: 15px; }
 .page-heading { display: flex; justify-content: space-between; gap: 16px; align-items: end; padding-bottom: 2px; }
 .page-heading h1 { overflow-wrap: anywhere; }
@@ -341,8 +352,17 @@ input[type="checkbox"] { transition: background .2s ease, border-color .2s ease;
 }
 @media (max-width: 790px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { display: none; position: fixed; bottom: 0; left: 0; width: min(280px, 82vw); box-shadow: var(--shadow-lg); }
-  .sidebar.sidebar-open { display: flex; }
+  .sidebar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 82vw);
+    box-shadow: var(--shadow-lg);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform .24s ease, visibility 0s linear .24s;
+  }
+  .sidebar.sidebar-open { visibility: visible; transform: translateX(0); transition-delay: 0s; }
   .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 19; border: 0; background: rgba(23, 23, 22, .35); }
   .mobile-menu { display: inline-grid; }
   .breadcrumb { gap: 7px; }

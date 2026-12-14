@@ -83,8 +83,8 @@ python -m venv .venv
 |---|---|---|
 | `AI_SERVICE_SHARED_SECRET` | 服务间共享密钥 | 是 |
 | `STORAGE_ROOT` | 存储根目录 | 是 |
-| `GLM_API_KEY` | 智谱模型 API Key | AI 模式必需 |
+| `GLM_API_KEY` / `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` | 对应提供方的可选服务端默认 API Key | 否 |
 | `GLM_BASE_URL` | 模型服务地址 | 否（默认智谱开放平台） |
 | `GLM_MODEL` | 模型名 | 否（默认 `glm-4-flash`） |
 
-配置文件与 `.env.example` **不保存任何真实凭据**。
+个人模型密钥由已认证的 Java 服务通过 `X-Review-Api-Key` 请求头传入。Python 只为本次评审使用该密钥，优先于相同提供方的环境变量。`/internal/health` 的 `status` 表示服务是否就绪，`ai_mode_available` 只反映环境中的默认模型密钥。配置文件与 `.env.example` 不保存任何真实凭据。

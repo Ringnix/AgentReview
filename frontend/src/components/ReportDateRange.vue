@@ -110,6 +110,16 @@ function clear() {
 .report-date-range { display: grid; gap: 5px; color: var(--ink-3); font-size: 11px; }
 .calendar-trigger { display: flex; align-items: center; gap: 8px; min-height: var(--search-control-height); padding: 8px 11px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); color: var(--ink-1); font-size: 13px; }
 .calendar-panel { position: fixed; inset: auto; margin: 0; width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 13px; color: var(--ink-1); background: var(--bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 32px var(--focus-ring); }
+.calendar-panel {
+  opacity: 0;
+  transform: translateY(-5px) scale(.98);
+  transition: opacity .18s ease, transform .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
+}
+.calendar-panel:popover-open { opacity: 1; transform: none; }
+.calendar-panel:not(:popover-open) { pointer-events: none; }
+@starting-style {
+  .calendar-panel:popover-open { opacity: 0; transform: translateY(-5px) scale(.98); }
+}
 .calendar-heading, .calendar-footer { display: flex; align-items: center; justify-content: space-between; }
 .calendar-heading { margin-bottom: 7px; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; text-align: center; }

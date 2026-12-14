@@ -136,14 +136,14 @@ async function remove(project) {
     <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
       <template v-if="data?.list">
         <section class="panel table-panel">
-          <form class="toolbar" role="search" aria-label="项目搜索" @submit.prevent="page = 1; keyword = search.trim()">
+          <form class="toolbar project-toolbar" role="search" aria-label="项目搜索" @submit.prevent="page = 1; keyword = search.trim()">
             <SearchField v-model="search" type="search" aria-label="搜索项目" placeholder="按项目名称搜索" submit-label="搜索" />
             <button v-if="data.list.total > data.list.records.length && data.list.total > 10" type="button" class="button button-outline"
               :disabled="!!batchBusy" @click="selectAllMatches"><LoadingLabel :busy="batchBusy === 'select'" pending-text="正在选择项目…">选择全部匹配项目</LoadingLabel></button>
-            <button v-if="data.list.records.length || selectedProjects.length" type="button" class="button button-outline danger-text"
-              :disabled="!selectedProjects.length || batchBusy" @click="removeSelected">
-              <LoadingLabel :busy="batchBusy === 'delete'" pending-text="正在删除项目…">批量删除（{{ selectedProjects.length }}）</LoadingLabel>
-            </button>
+            <LoadingLabel v-if="data.list.records.length || selectedProjects.length" :busy="batchBusy === 'delete'" pending-text="正在删除项目…">
+              <ProjectActionButton destructive :label="`批量删除（${selectedProjects.length}）`"
+                :disabled="!selectedProjects.length || !!batchBusy" @click="removeSelected" />
+            </LoadingLabel>
           </form>
           <StateBlock v-if="!data.list.records.length" empty :message="keyword ? '没有符合条件的项目' : '还没有代码项目'"><template #empty><button v-if="!keyword" class="text-button" @click="edit()">创建项目</button></template></StateBlock>
           <div v-else class="table-scroll" tabindex="0" role="region" aria-label="项目列表">
@@ -196,5 +196,7 @@ async function remove(project) {
 </template>
 
 <style scoped>
+.project-toolbar { --project-action-height: var(--search-control-height); }
+.project-toolbar > .button { min-height: var(--search-control-height); }
 .project-actions { flex-wrap: nowrap; }
 </style>

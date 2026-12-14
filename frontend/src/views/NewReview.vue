@@ -103,17 +103,19 @@ async function run(start) {
             <GlassSelect v-model="projectId" label="所属项目" show-label required placeholder="选择项目"
               :options="data.projects.map(project => ({ value: String(project.id), label: project.name }))" />
             <SubmissionTypePicker v-model="type" :options="types" />
-            <template v-if="type === 'snippet'">
+            <Transition name="surface-reveal" mode="out-in">
+            <div v-if="type === 'snippet'" key="snippet" class="stack-form">
               <label>文件名<input v-model="fileName" required maxlength="255" placeholder="Example.java"></label>
               <label>Java 源码<textarea v-model="code" class="code-input" required rows="13" maxlength="262144" spellcheck="false" placeholder="粘贴 Java 源码"></textarea></label>
-            </template>
+            </div>
             <ReviewFileDrop v-else :key="type" v-model="uploads" :archive="type === 'zip'" :disabled="!!busy" />
+            </Transition>
             <div v-if="uploads.length > 1" class="selection-info">{{ uploads.map(file => file.name).join('、') }}</div>
             <div v-if="submission" class="inline-note"><Check :size="16" /> 已接收 {{ number(submission.javaFileCount) }} 个 Java 文件</div>
             <button v-if="type !== 'snippet' && !submission" type="button" class="button button-outline align-start" :disabled="!canUpload || !!busy" @click="run(false)"><LoadingLabel :busy="busy === 'upload'" pending-text="正在上传文件…"><Upload :size="16" /> 上传并查看文件</LoadingLabel></button>
             <template v-if="type !== 'snippet' && javaFiles.length">
               <GlassSelect v-model="scope" label="评审范围" show-label :options="scopeOptions" />
-              <div v-if="scope === 'FILES'" class="file-choices"><label v-for="file in javaFiles" :key="file.fileId" class="check-line"><input v-model="selectedFiles" type="checkbox" :value="file.fileId"><span>{{ file.path }}</span></label></div>
+              <Transition name="surface-reveal"><div v-if="scope === 'FILES'" class="file-choices"><label v-for="file in javaFiles" :key="file.fileId" class="check-line"><input v-model="selectedFiles" type="checkbox" :value="file.fileId"><span>{{ file.path }}</span></label></div></Transition>
             </template>
           </div>
         </fieldset>

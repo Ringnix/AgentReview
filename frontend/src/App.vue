@@ -1,6 +1,6 @@
 <script setup>
 import BrandLogo from './components/BrandLogo.vue'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Activity, Blocks, ClipboardList, FileCheck2, FolderKanban, LayoutDashboard,
@@ -16,6 +16,8 @@ import { account, api, setSession, token } from './api'
 const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
+const displayedConfirmation = shallowRef(null)
+watch(confirmation, value => { if (value) displayedConfirmation.value = value })
 const topbarProgress = ref(0)
 const topbarScrollDistance = 144
 
@@ -58,10 +60,11 @@ async function logout() {
 </script>
 
 <template>
-  <RouterView v-if="route.meta.public" />
-  <div v-else-if="token" class="app-shell">
+  <Transition name="page-view" mode="out-in">
+  <RouterView v-if="route.meta.public" key="public" />
+  <div v-else-if="token" key="workspace" class="app-shell">
     <a class="skip-link" href="#main">跳到主要内容</a>
-    <button v-if="menuOpen" class="nav-backdrop" aria-label="关闭导航" @click="menuOpen = false" />
+    <Transition name="surface-fade"><button v-if="menuOpen" class="nav-backdrop" aria-label="关闭导航" @click="menuOpen = false" /></Transition>
     <aside class="sidebar" :class="{ 'sidebar-open': menuOpen }">
       <RouterLink class="brand" to="/">
         <BrandLogo />
@@ -95,16 +98,23 @@ async function logout() {
         <GithubButton />
       </LiquidGlass>
       <main id="main" class="main-content" tabindex="-1">
-        <RouterView v-slot="{ Component }"><component :is="Component" :key="route.name" /></RouterView>
+        <RouterView v-slot="{ Component, route: currentRoute }">
+          <Transition name="page-view" mode="out-in">
+            <component :is="Component" :key="currentRoute.fullPath.split('#')[0]" />
+          </Transition>
+        </RouterView>
       </main>
     </div>
   </div>
+  </Transition>
+  <Transition name="surface-reveal">
   <div v-if="notice" class="review-notice" :class="notice.kind === 'alert' ? 'warning-text' : 'inline-note'" :role="notice.kind">{{ notice.text }}</div>
-  <ReviewDialog :model-value="!!confirmation" :title="confirmation?.title" :destructive="confirmation?.options.destructive" @update:model-value="settleConfirmation(false)">
-    <p>{{ confirmation?.message }}</p>
+  </Transition>
+  <ReviewDialog :model-value="!!confirmation" :title="displayedConfirmation?.title" :destructive="displayedConfirmation?.options.destructive" @update:model-value="settleConfirmation(false)">
+    <p>{{ displayedConfirmation?.message }}</p>
     <div class="actions form-actions">
-      <button class="button button-outline" @click="settleConfirmation(false)">{{ confirmation?.options.cancelButtonText || '取消' }}</button>
-      <button class="button button-primary" @click="settleConfirmation(true)">{{ confirmation?.options.confirmButtonText || '确认' }}</button>
+      <button class="button button-outline" @click="settleConfirmation(false)">{{ displayedConfirmation?.options.cancelButtonText || '取消' }}</button>
+      <button class="button button-primary" @click="settleConfirmation(true)">{{ displayedConfirmation?.options.confirmButtonText || '确认' }}</button>
     </div>
   </ReviewDialog>
 </template>

@@ -67,13 +67,15 @@ async function submit() {
           <UserRound :size="20" aria-hidden="true" />
           <input id="login-username" v-model="form.username" name="username" required autocomplete="username" maxlength="20" :minlength="isRegister ? 4 : undefined" :pattern="isRegister ? '[A-Za-z0-9_]+' : undefined" placeholder="输入用户名">
         </div>
-        <template v-if="isRegister">
+        <Transition name="surface-reveal">
+        <div v-if="isRegister" class="registration-field">
           <label for="login-display-name">显示名称（可选）</label>
           <div class="uiverse-login-field">
             <UserRound :size="20" aria-hidden="true" />
             <input id="login-display-name" v-model="form.displayName" name="displayName" autocomplete="nickname" maxlength="50" placeholder="输入显示名称">
           </div>
-        </template>
+        </div>
+        </Transition>
         <label for="login-password">密码</label>
         <div class="uiverse-login-field">
           <LockKeyhole :size="20" aria-hidden="true" />
@@ -167,7 +169,8 @@ async function submit() {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 .uiverse-login h1 { margin-bottom: 8px; font-size: 26px; }
-.uiverse-login > label { color: #151717; font-weight: 600; }
+.registration-field { display: grid; gap: 10px; }
+.uiverse-login > label, .registration-field > label { color: #151717; font-weight: 600; }
 .uiverse-login-field {
   display: flex;
   align-items: center;
