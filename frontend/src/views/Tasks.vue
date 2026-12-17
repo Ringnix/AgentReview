@@ -1,4 +1,5 @@
 <script setup>
+import BackLink from '../components/BackLink.vue'
 import AiThinkingLoader from '../components/AiThinkingLoader.vue'
 import BouncingLoader from '../components/BouncingLoader.vue'
 import LoadingLabel from '../components/LoadingLabel.vue'
@@ -7,7 +8,7 @@ import GlassSelect from '../components/GlassSelect.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, FileCheck2, ListChecks, Plus, RefreshCw, Square, Terminal } from '@lucide/vue'
+import { FileCheck2, ListChecks, Plus, RefreshCw, Square, Terminal } from '@lucide/vue'
 import { ElMessage, ElMessageBox } from '../ui-feedback'
 import { api } from '../api'
 import { agents, agentStatus, dateTime, duration, modes, selectOptions, taskStatus, terminal } from '../labels'
@@ -124,7 +125,7 @@ async function changeTask(operation, agentNames = retryAgents.value, aggregateOn
 <template>
   <div class="page-flow">
     <header class="page-heading">
-      <div><RouterLink v-if="currentId()" to="/tasks" class="back-link"><ArrowLeft :size="15" /> 返回任务中心</RouterLink>
+      <div><BackLink v-if="currentId()" to="/tasks">返回任务中心</BackLink>
         <h1>{{ currentId() ? `评审任务 #${currentId()}` : '任务中心' }}</h1><p>{{ currentId() ? '查看执行进度、覆盖情况和任务日志。' : '跟踪近期待处理、运行中和已完成的评审。' }}</p></div>
       <RouterLink v-if="!currentId()" class="button button-primary" to="/review"><Plus :size="17" /> 发起评审</RouterLink>
     </header>

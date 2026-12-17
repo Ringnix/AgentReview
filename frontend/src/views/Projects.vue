@@ -1,11 +1,12 @@
 <script setup>
+import BackLink from '../components/BackLink.vue'
 import LoadingLabel from '../components/LoadingLabel.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import ProjectActionButton from '../components/ProjectActionButton.vue'
 import ReviewDialog from '../components/ReviewDialog.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ChevronRight, FolderKanban, Plus } from '@lucide/vue'
+import { ChevronRight, FolderKanban, Plus } from '@lucide/vue'
 import { ElMessage, ElMessageBox } from '../ui-feedback'
 import { api } from '../api'
 import { dateTime } from '../labels'
@@ -128,7 +129,7 @@ async function remove(project, event) {
   <div class="page-flow">
     <header class="page-heading">
       <div>
-        <RouterLink v-if="route.params.id" class="back-link" to="/projects"><ArrowLeft :size="15" /> 项目列表</RouterLink>
+        <BackLink v-if="route.params.id" to="/projects">项目列表</BackLink>
         <h1>{{ data?.project?.name || (route.params.id ? '项目详情' : '项目管理') }}</h1>
         <p>{{ data?.project?.description || (route.params.id ? '查看项目资料和评审记录。' : '组织 Java 项目、代码提交与评审记录。') }}</p>
       </div>

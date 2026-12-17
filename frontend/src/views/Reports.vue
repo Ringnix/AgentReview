@@ -1,11 +1,12 @@
 <script setup>
+import BackLink from '../components/BackLink.vue'
 import MarkdownExportButton from '../components/MarkdownExportButton.vue'
 import { readableTaskText } from '../friendly-errors'
 import ReportDateRange from '../components/ReportDateRange.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import { reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ChevronRight, ListChecks } from '@lucide/vue'
+import { ChevronRight, ListChecks } from '@lucide/vue'
 import { ElMessage } from '../ui-feedback'
 import { api, downloadReport } from '../api'
 import { agents, categories, conclusions, dateTime, modes, severities } from '../labels'
@@ -48,7 +49,7 @@ async function download() {
 <template>
   <div class="page-flow">
     <header class="page-heading">
-      <div><RouterLink v-if="id()" to="/reports" class="back-link"><ArrowLeft :size="15" /> 返回报告历史</RouterLink>
+      <div><BackLink v-if="id()" to="/reports">返回报告历史</BackLink>
         <h1>{{ id() ? `评审报告 #${id()}` : '报告与历史' }}</h1><p>{{ id() ? '查看评审结论、覆盖范围与问题统计。' : '按关键词或日期查询已生成的报告。' }}</p></div>
       <MarkdownExportButton v-if="id() && data" :state="exportState" @click="download" />
     </header>

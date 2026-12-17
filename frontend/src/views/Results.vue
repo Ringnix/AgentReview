@@ -1,11 +1,12 @@
 <script setup>
+import BackLink from '../components/BackLink.vue'
 import LoadingLabel from '../components/LoadingLabel.vue'
 import GlassSelect from '../components/GlassSelect.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import ReviewDialog from '../components/ReviewDialog.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ChevronRight, CodeXml, FileCheck2 } from '@lucide/vue'
+import { ChevronRight, CodeXml, FileCheck2 } from '@lucide/vue'
 import { ElMessage } from '../ui-feedback'
 import { api } from '../api'
 import { agents, categories, issueStatus, selectOptions, severities } from '../labels'
@@ -80,7 +81,7 @@ async function saveStatus() {
 <template>
   <div class="page-flow">
     <header class="page-heading">
-      <div><RouterLink v-if="taskId()" to="/results" class="back-link"><ArrowLeft :size="15" /> 返回评审结果</RouterLink>
+      <div><BackLink v-if="taskId()" to="/results">返回评审结果</BackLink>
         <h1>{{ taskId() ? `评审结果 #${taskId()}` : '评审结果' }}</h1><p>{{ taskId() ? '按文件、严重程度与处理状态定位问题。' : '选择一个已完成的任务，查看其问题与证据。' }}</p></div>
       <RouterLink v-if="taskId()" class="button button-outline" :to="`/reports/${taskId()}`"><FileCheck2 :size="16" /> 查看报告</RouterLink>
     </header>

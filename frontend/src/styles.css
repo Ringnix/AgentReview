@@ -149,7 +149,6 @@ code, .code-input, .code-scroll, .path-tag { font-family: "Cascadia Code", "SFMo
 .page-heading { display: flex; justify-content: space-between; gap: 16px; align-items: end; padding-bottom: 2px; }
 .page-heading h1 { overflow-wrap: anywhere; }
 .page-heading p { color: var(--ink-3); margin-top: 6px; font-size: 13px; }
-.back-link { color: var(--ink-1); display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-size: 13px; margin-bottom: 10px; }
 .button { min-height: 40px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; padding: 8px 15px; border: 1px solid transparent; border-radius: var(--r-sm); font-size: 13px; font-weight: 650; line-height: 1.3; max-width: 100%; text-align: center; white-space: nowrap; transition: background .16s ease, border-color .16s ease, color .16s ease; }
 /* Uiverse: danilppzz/wet-ape-7 — dark button with a border that lifts on hover */
 .button-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 0 0 0 1px var(--border); }
@@ -162,7 +161,7 @@ code, .code-input, .code-scroll, .path-tag { font-family: "Cascadia Code", "SFMo
 .button-light { background: var(--bg); border-color: var(--border); color: var(--ink-1); }
 .button-light:hover { background: var(--panel-2); }
 .text-button { border: 0; background: transparent; padding: 0; color: var(--ink-1); font-weight: 650; text-align: left; }
-.text-button:hover, .back-link:hover, .hero-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.text-button:hover, .hero-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .align-start { align-self: start; justify-self: start; }
 .danger-text { color: var(--high); }
@@ -330,9 +329,9 @@ textarea.code-input::placeholder { color: var(--ink-3); }
 .icon-button:active { transform: rotate(0deg) scale(.9); }
 
 
-.text-button, .back-link, .hero-link, .table-primary { transition: transform .25s cubic-bezier(.2, 1.3, .3, 1), color .2s ease; }
-.text-button:hover, .back-link:hover, .hero-link:hover { transform: translateX(3px); }
-.back-link:active, .hero-link:active, .text-button:active { transform: translateX(1px); }
+.text-button, .hero-link, .table-primary { transition: transform .25s cubic-bezier(.2, 1.3, .3, 1), color .2s ease; }
+.text-button:hover, .hero-link:hover { transform: translateX(3px); }
+.hero-link:active, .text-button:active { transform: translateX(1px); }
 
 input[type="checkbox"] { transition: background .2s ease, border-color .2s ease; }
 .log-list li { transition: transform .25s ease, background .2s ease; }
