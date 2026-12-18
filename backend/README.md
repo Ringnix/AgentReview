@@ -53,4 +53,4 @@ client      → Python AI 服务客户端
 
 ## 多语言提交与报告
 
-JGit 6.10.1 用于匹配 ZIP 内各级 .gitignore。Commons Compress 读取 ZIP 中央目录并限制文件、路径和解压体积。服务启动时由 Liquibase 管理数据结构。文件缺少分类元数据时根据 isJava 解释。上传结果包含 reviewableFileCount，清单展示语言、类别、置信度和排除原因。RULE 仅覆盖 Java。支持语言、范围和内部 AI 请求见 [API 契约](../docs/综合拓展/02-API契约与错误码.md)。
+JGit 6.10.1 用于匹配 ZIP 内各级 .gitignore。Commons Compress 读取 ZIP 中央目录并限制文件、路径和解压体积。服务启动时由 Liquibase 管理数据结构。文件缺少分类元数据时根据 isJava 解释。上传结果包含 reviewableFileCount，清单展示语言、类别、置信度和排除原因。RULE 仅覆盖 Java。未关联任务的提交可撤销；已关联任务的提交保留为评审依据。支持语言、范围和内部 AI 请求见 [API 契约](../docs/综合拓展/02-API契约与错误码.md)。

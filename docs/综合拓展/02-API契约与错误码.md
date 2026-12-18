@@ -339,6 +339,10 @@
 }
 ```
 
+#### DELETE /api/submissions/{submissionId}
+
+撤销当前账号尚未用于评审任务的提交。服务端删除清单记录并清理隔离目录。重复撤销已不存在的提交返回成功。其他账号的提交返回 40301。提交已关联任务时返回 42201，保留评审依据。
+
 #### GET /api/submissions/{submissionId}
 
 返回提交详情与文件树（同创建响应结构）。
@@ -523,7 +527,7 @@
 
 #### GET /api/review-tasks/{taskId}/issues
 
-**查询参数：** `current`、`pageSize`、`severity`、`category`、`status`、`filePath`
+**查询参数：** `current`、`pageSize`、`severity`、`category`、`status`、`keyword`、`filePath`
 
 **响应 `data.records[]`：**
 
@@ -553,7 +557,8 @@
 |---|---|
 | 大小写 | 筛选值不区分大小写，服务端转大写后校验 |
 | 非法取值 | `severity`、`category`、`status` 取值非法时返回 `40001` |
-| `filePath` | 包含匹配，传 `OrderService` 可命中 `src/main/java/OrderService.java` |
+| keyword | 对标题或文件路径做包含匹配，和严重程度、类别、状态筛选叠加 |
+| filePath | 仅按文件路径包含匹配，可与 keyword 同时使用 |
 | 排序 | 按严重程度从高到低（CRITICAL → INFO），同级按 `issueId` 升序，保证分页稳定 |
 
 #### GET /api/issues/{issueId}

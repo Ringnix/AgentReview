@@ -1,6 +1,7 @@
 package com.agentreview.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,6 +33,42 @@ class SubmissionIntegrationTest extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         return dataOf(result).path("id").asLong();
+    }
+
+    @Test
+    void discardsOnlyUnusedOwnedSubmission() throws Exception {
+        String owner = registerAndLogin(uniqueUsername(), PASSWORD);
+        String other = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long project = createProject(owner, "提交撤销");
+        long unused = uploadJava(owner, project);
+        mockMvc.perform(delete("/api/submissions/{id}", unused).header(HttpHeaders.AUTHORIZATION, bearer(other)))
+                .andExpect(status().isForbidden());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(delete("/api/submissions/{id}", unused).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(get("/api/submissions/{id}", unused).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isForbidden());
+
+        long used = uploadJava(owner, project);
+        mockMvc.perform(post("/api/review-tasks").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectId", project, "submissionId", used, "reviewMode", "RULE"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/submissions/{id}", used).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(get("/api/submissions/{id}", used).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk());
+    }
+
+    private long uploadJava(String token, Long project) throws Exception {
+        var file = new MockMultipartFile("files", "Demo.java", "text/plain",
+                "class Demo {}".getBytes(StandardCharsets.UTF_8));
+        MvcResult response = mockMvc.perform(multipart("/api/submissions/files").file(file)
+                        .param("projectId", project.toString()).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk()).andReturn();
+        return dataOf(response).path("submissionId").asLong();
     }
 
     @Test

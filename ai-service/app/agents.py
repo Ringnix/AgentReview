@@ -24,6 +24,7 @@ COMMON_CONSTRAINTS = """
 4. 每条问题必须给出真实存在的行号；不确定时降低 confidence，不要猜测。
 5. evidence 必须是代码原文中真实存在的片段，逐字复制，不得改写。
 6. 不要为了凑数量而报告琐碎问题；宁可少报，不要误报。
+7. title、description 和 suggestion 使用简体中文叙述。标识符、文件路径、异常类型和证据保持原样。
 """.strip()
 
 REVIEW_PROMPT = ChatPromptTemplate.from_messages([

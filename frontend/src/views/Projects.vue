@@ -4,7 +4,8 @@ import LoadingLabel from '../components/LoadingLabel.vue'
 import ReviewPagination from '../components/ReviewPagination.vue'
 import ProjectActionButton from '../components/ProjectActionButton.vue'
 import ReviewDialog from '../components/ReviewDialog.vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { burstRow, measureRows, reduceMotion, springRows } from '../ui-motion'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronRight, FolderKanban, Plus } from '@lucide/vue'
 import { ElMessage, ElMessageBox } from '../ui-feedback'
@@ -26,6 +27,8 @@ const dialog = ref(false)
 const dialogOrigin = ref(null)
 const formError = ref('')
 const selectedProjects = ref([])
+const projectRows = ref(null)
+const projectDetail = ref(null)
 const batchBusy = ref('')
 const deleting = ref(false)
 const form = reactive({ name: '', description: '', repoUrl: '', branch: '' })
@@ -76,13 +79,32 @@ async function removeSelected(event) {
   } catch { return }
   batchBusy.value = 'delete'
   const failures = new Map()
+  const successful = new Set()
+  const list = data.value?.list
   try {
     for (const id of ids) {
-      try { await api('DELETE', `/projects/${id}`) }
+      try {
+        await api('DELETE', '/projects/' + id)
+        successful.add(String(id))
+      }
       catch (failure) { failures.set(id, failure.message) }
     }
     selectedProjects.value = [...failures.keys()]
-    if (ids.length - failures.size >= (data.value?.list?.records.length ?? 0)) page.value = 1
+    if (list && list === data.value?.list) {
+      const reduced = reduceMotion()
+      const previous = reduced ? null : measureRows(projectRows.value)
+      const deletedRows = Array.from(projectRows.value?.children || [])
+        .filter(row => successful.has(row.dataset.motionKey))
+      if (!reduced) await Promise.allSettled(deletedRows.map(row => burstRow(row, deletedRows.length > 3 ? 12 : 24)))
+      if (list === data.value?.list) {
+        const allRemoved = list.records.length && list.records.every(project => successful.has(String(project.id)))
+        list.records = list.records.filter(project => !successful.has(String(project.id)))
+        list.total = Math.max(0, list.total - successful.size)
+        await nextTick()
+        if (previous) springRows(projectRows.value, previous)
+        if (allRemoved) page.value = 1
+      }
+    }
     await refresh()
     if (!failures.size) ElMessage.success(`已删除 ${ids.length} 个项目`)
     else ElMessage.error(`已删除 ${ids.length - failures.size} 个，${failures.size} 个未删除。${[...new Set(failures.values())].join('；')}`)
@@ -118,6 +140,7 @@ async function remove(project, event) {
   deleting.value = true
   try {
     await api('DELETE', `/projects/${project.id}`)
+    if (projectDetail.value && !reduceMotion()) await Promise.allSettled([burstRow(projectDetail.value)])
     ElMessage.success('项目已删除')
     await router.push('/projects')
   } catch (failure) { ElMessage.error(failure.message) }
@@ -157,7 +180,7 @@ async function remove(project, event) {
                 :checked="pageSelected" :indeterminate.prop="!pageSelected && visibleIds.some(id => selectedProjects.includes(id))"
                 @change="togglePage($event.target.checked)"></th>
                 <th>项目</th><th>分支</th><th>评审次数</th><th>最近评审</th><th><span class="sr-only">查看详情</span></th></tr></thead>
-              <tbody><tr v-for="project in data.list.records" :key="project.id" class="linked-table-row">
+              <tbody ref="projectRows"><tr v-for="project in data.list.records" :key="project.id" :data-motion-key="project.id" class="linked-table-row">
                 <td class="row-selection-cell"><input v-model="selectedProjects" type="checkbox" class="row-selection" :value="project.id" :aria-label="`选择项目 ${project.name}`" :disabled="!!batchBusy"></td>
                 <td><RouterLink class="table-primary project-link row-link" :to="`/projects/${project.id}`"><FolderKanban :size="17" />{{ project.name }}</RouterLink><span v-if="project.description" class="table-sub">{{ project.description }}</span></td>
                 <td>{{ project.branch || '—' }}</td><td>{{ project.taskCount ?? '—' }}</td><td>{{ dateTime(project.lastTaskAt) }}</td><td><ChevronRight class="row-chevron" :size="18" aria-hidden="true" /></td>
@@ -168,7 +191,7 @@ async function remove(project, event) {
         </section>
       </template>
       <div v-else-if="data?.project" class="page-flow compact-flow">
-        <section class="panel detail-panel">
+        <section ref="projectDetail" class="panel detail-panel">
           <div class="panel-heading">
             <h2>项目资料</h2>
             <div class="actions project-actions">

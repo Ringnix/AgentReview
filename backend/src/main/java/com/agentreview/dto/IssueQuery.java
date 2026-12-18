@@ -12,6 +12,15 @@ public class IssueQuery extends PageQuery {
     private String category;
     private String status;
     private String filePath;
+    private String keyword;
+
+    public String getKeyword() {
+        return keyword;
+    }
+
+    public void setKeyword(String keyword) {
+        this.keyword = keyword;
+    }
 
     public String getSeverity() {
         return severity;

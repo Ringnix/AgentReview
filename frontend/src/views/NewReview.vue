@@ -1,12 +1,11 @@
 <script setup>
 import ReviewStartButton from '../components/ReviewStartButton.vue'
-import LoadingLabel from '../components/LoadingLabel.vue'
 import GlassSelect from '../components/GlassSelect.vue'
 import ReviewFileDrop from '../components/ReviewFileDrop.vue'
 import SubmissionTypePicker from '../components/SubmissionTypePicker.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Braces, Check, FileArchive, FileCode2, FolderCode, Upload } from '@lucide/vue'
+import { Braces, Check, FileArchive, FileCode2, FolderCode } from '@lucide/vue'
 import { api } from '../api'
 import { agents, fileKinds, ignoreReasons, languageLabel, number } from '../labels'
 import { useResource } from '../useResource'
@@ -25,7 +24,13 @@ const specialists = Object.entries(agents).filter(([name]) => name !== 'ProjectA
 const selectedAgents = ref(specialists.map(([name]) => name))
 const scope = ref('ALL')
 const selectedFiles = ref([])
-const busy = ref('')
+const busy = ref(false)
+const removing = ref(false)
+const uploadBusy = ref(false)
+const uploadError = ref('')
+const discarded = new Set()
+let uploadVersion = 0
+let scopePaths = []
 const actionError = ref('')
 const { data, pending, error, refresh } = useResource(async () => {
   const [first, config] = await Promise.all([
@@ -86,46 +91,92 @@ function directorySelected(path) {
   return scopeFiles.value.filter(file => file.path.startsWith(path + '/'))
     .every(file => selectedFiles.value.includes(file.fileId))
 }
-const canUpload = computed(() => projectId.value && (type.value === 'snippet' ? fileName.value.trim() && code.value.trim() : uploads.value.length))
+const canStart = computed(() => !!projectId.value && (type.value === 'snippet'
+  ? !!(fileName.value.trim() && code.value.trim())
+  : !!submission.value && coveredFiles.value > 0))
+const uploadStatus = computed(() => uploadBusy.value
+  ? uploads.value.length ? '正在上传并识别文件…' : '正在移除上传内容…'
+  : submission.value && type.value !== 'snippet' ? '上传成功' : uploads.value.length && !projectId.value ? '选择所属项目后自动上传' : '')
+
 watch(type, () => { uploads.value = [] })
 watch(mode, () => {
   selectedFiles.value = selectedFiles.value.filter(id => scopeFiles.value.some(file => file.fileId === id))
 })
-watch([projectId, type, fileName, code, uploads], () => {
-  submission.value = null
-  selectedFiles.value = []
-  scope.value = 'ALL'
+watch([fileName, code], () => {
+  if (type.value === 'snippet') submission.value = null
   actionError.value = ''
 })
-
-async function upload() {
-  if (type.value === 'snippet') {
-    return api('POST', '/submissions/snippet', { projectId: Number(projectId.value), fileName: fileName.value.trim(), code: code.value })
+watch([projectId, type, uploads], ([project, source], [previousProject, previousSource]) => {
+  uploadVersion++
+  if (project !== previousProject || source !== previousSource) {
+    scope.value = 'ALL'
+    scopePaths = []
+  } else if (submission.value) {
+    scopePaths = manifest.value.filter(file => selectedFiles.value.includes(file.fileId)).map(file => file.path)
   }
-  const form = new FormData()
-  form.append('projectId', projectId.value)
-  uploads.value.forEach(file => form.append(type.value === 'zip' ? 'file' : 'files',
-    file, file.webkitRelativePath || file.name))
-  return api('POST', `/submissions/${type.value}`, form)
+  if (submission.value && previousSource !== 'snippet') discarded.add(submission.value.submissionId)
+  submission.value = null
+  selectedFiles.value = []
+  actionError.value = ''
+  uploadError.value = ''
+  syncUploads()
+})
+
+async function syncUploads() {
+  if (uploadBusy.value) return
+  let version = uploadVersion
+  if (!discarded.size && (type.value === 'snippet' || !projectId.value || !uploads.value.length)) return
+  uploadBusy.value = true
+  uploadError.value = ''
+  try {
+    do {
+      version = uploadVersion
+      for (const id of discarded) {
+        await api('DELETE', '/submissions/' + id)
+        discarded.delete(id)
+      }
+      if (version !== uploadVersion) continue
+      if (type.value === 'snippet' || !projectId.value || !uploads.value.length) break
+
+      const form = new FormData()
+      form.append('projectId', projectId.value)
+      uploads.value.forEach(file => form.append(type.value === 'zip' ? 'file' : 'files',
+        file, file.webkitRelativePath || file.name))
+      const result = await api('POST', '/submissions/' + type.value, form)
+      if (version === uploadVersion) {
+        submission.value = result
+        selectedFiles.value = scopeFiles.value.filter(file => scopePaths.includes(file.path)).map(file => file.fileId)
+      } else {
+        discarded.add(result.submissionId)
+      }
+    } while (version !== uploadVersion || discarded.size)
+  } catch (failure) {
+    if (version === uploadVersion) uploadError.value = failure.message
+  } finally {
+    uploadBusy.value = false
+    if (version !== uploadVersion) syncUploads()
+  }
 }
 
-async function run(start) {
-  if (busy.value) return
-  busy.value = start ? 'start' : 'upload'
+async function run() {
+  if (busy.value || removing.value || uploadBusy.value || uploadError.value || !canStart.value) return
+  busy.value = true
   actionError.value = ''
   try {
-    if (!submission.value) submission.value = await upload()
-    if (start) {
-      if (!coveredFiles.value) throw new Error('当前模式和范围内没有可评审文件。')
-      const task = await api('POST', '/review-tasks', {
-        projectId: Number(projectId.value), submissionId: submission.value.submissionId, reviewMode: mode.value,
-        enabledAgents: selectedAgents.value, scopeType: type.value === 'snippet' ? 'SNIPPET' : scope.value,
-        scopeFileIds: scope.value === 'FILES' ? selectedFiles.value : [],
+    if (type.value === 'snippet' && !submission.value) {
+      submission.value = await api('POST', '/submissions/snippet', {
+        projectId: Number(projectId.value), fileName: fileName.value.trim(), code: code.value,
       })
-      await router.push(`/tasks/${task.taskId}`)
     }
+    if (!coveredFiles.value) throw new Error('当前模式和范围内没有可评审文件。')
+    const task = await api('POST', '/review-tasks', {
+      projectId: Number(projectId.value), submissionId: submission.value.submissionId, reviewMode: mode.value,
+      enabledAgents: selectedAgents.value, scopeType: type.value === 'snippet' ? 'SNIPPET' : scope.value,
+      scopeFileIds: scope.value === 'FILES' ? selectedFiles.value : [],
+    })
+    await router.push('/tasks/' + task.taskId)
   } catch (failure) { actionError.value = failure.message }
-  finally { busy.value = '' }
+  finally { busy.value = false }
 }
 </script>
 
@@ -134,22 +185,26 @@ async function run(start) {
     <header class="page-heading"><div><h1>发起评审</h1><p>提交多语言源码或 ZIP 项目，选择评审范围和维度。</p></div></header>
     <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" :empty="data?.projects.length === 0" message="先创建一个项目来存放评审记录" @retry="refresh">
       <template #empty><RouterLink class="button button-primary" to="/projects">前往项目管理</RouterLink></template>
-      <form v-if="data" class="review-grid" @submit.prevent="run(true)">
-        <fieldset class="panel form-panel" :disabled="!!busy">
+      <form v-if="data" class="review-grid" @submit.prevent="run">
+        <fieldset class="panel form-panel" :disabled="busy">
           <legend class="sr-only">代码来源</legend>
-          <div class="panel-heading"><div><h2>代码来源</h2><p>选择项目，再添加需要评审的代码。</p></div><FolderCode class="heading-icon" :size="25" /></div>
+          <div class="panel-heading"><div><h2>代码来源</h2></div><FolderCode class="heading-icon" :size="25" /></div>
           <div class="stack-form">
-            <GlassSelect v-model="projectId" label="所属项目" show-label required placeholder="选择项目"
+            <GlassSelect v-model="projectId" label="所属项目" show-label required :disabled="removing" placeholder="选择项目"
               :options="data.projects.map(project => ({ value: String(project.id), label: project.name }))" />
-            <SubmissionTypePicker v-model="type" :options="types" />
+            <SubmissionTypePicker v-model="type" :options="types" :disabled="removing" />
             <Transition name="surface-reveal" mode="out-in">
             <div v-if="type === 'snippet'" key="snippet" class="stack-form">
               <label>文件名<input v-model="fileName" required maxlength="255" placeholder="Example.java"></label>
-              <label>源代码<textarea v-model="code" class="code-input" required rows="13" maxlength="262144" spellcheck="false" placeholder="粘贴 源代码"></textarea></label>
+              <label>源代码<textarea v-model="code" class="code-input" required rows="13" maxlength="262144" spellcheck="false" placeholder="粘贴源代码"></textarea></label>
             </div>
-            <ReviewFileDrop v-else :key="type" v-model="uploads" :archive="type === 'zip'" :disabled="!!busy" />
+            <ReviewFileDrop v-else :key="type" v-model="uploads" :archive="type === 'zip'" :disabled="busy" :status="uploadStatus"
+              @removing="removing = $event" />
             </Transition>
-            <div v-if="uploads.length > 1" class="selection-info">{{ uploads.map(file => file.name).join('、') }}</div>
+            <div v-if="uploadError" class="inline-note">
+              <span class="error-text" role="alert">{{ uploadError }}</span>
+              <button type="button" class="text-button" @click="syncUploads">重试</button>
+            </div>
             <div v-if="submission">
               <p class="inline-note"><Check :size="16" /> {{ number(submission.fileCount) }} 个文件 · {{ number(submission.reviewableFileCount ?? submission.javaFileCount) }} 个可评审 · {{ configCount }} 个配置或构建文件 · {{ manifest.filter(file => !reviewable(file)).length - contextualCount }} 个排除</p>
               <p v-if="languageCounts" class="muted">{{ languageCounts }}</p>
@@ -163,7 +218,6 @@ async function run(start) {
                 </ul>
               </details>
             </div>
-            <button v-if="type !== 'snippet' && !submission" type="button" class="button button-outline align-start" :disabled="!canUpload || !!busy" @click="run(false)"><LoadingLabel :busy="busy === 'upload'" pending-text="正在上传文件…"><Upload :size="16" /> 上传并查看文件</LoadingLabel></button>
             <template v-if="type !== 'snippet' && manifest.some(file => reviewable(file) || file.ignoreReason === 'GITIGNORE')">
               <GlassSelect v-model="scope" label="评审范围" show-label :options="scopeOptions" />
               <Transition name="surface-reveal">
@@ -177,17 +231,16 @@ async function run(start) {
         </fieldset>
         <fieldset class="panel form-panel review-options" :disabled="!!busy">
           <legend class="sr-only">评审配置</legend>
-          <div class="panel-heading"><div><h2>评审配置</h2><p>配置只应用于本次评审。</p></div></div>
+          <div class="panel-heading"><div><h2>评审配置</h2></div></div>
           <div class="stack-form">
             <GlassSelect v-model="mode" label="评审模式" show-label required :options="modeOptions" />
             <p v-if="mode === 'AI'" class="inline-note">AI 模式会将本次选定的源代码发送至 {{ data.config.provider }} 服务。</p>
-            <p v-if="mode === 'AI' && type === 'zip'" class="muted">ZIP 评审会在文件评审后抽样分析跨文件关系，配置、依赖清单和文档可能作为上下文。</p>
             <p v-if="mode === 'RULE'" class="muted">PMD / Checkstyle 只覆盖 Java。其他语言请选择 AI 评审。</p>
             <p v-if="submission" :class="coveredFiles ? 'muted' : 'warning-text'">本次范围覆盖 {{ coveredFiles }} 个源文件。</p>
             <p v-if="!data.config.aiModeAvailable" class="muted">{{ data.config.aiModeUnavailableReason || '当前仅支持规则评审。' }}</p>
             <div class="agent-options" aria-label="评审维度"><strong>评审维度</strong><label v-for="[name, label] in specialists" :key="name" class="check-line"><input v-model="selectedAgents" type="checkbox" :value="name"><span>{{ label }}</span></label></div>
             <p v-if="actionError" class="error-text" role="alert">{{ actionError }}</p>
-            <ReviewStartButton :busy="busy === 'start'" :disabled="!!busy || !canUpload || !mode || !selectedAgents.length || (submission && !coveredFiles) || (scope === 'FILES' && !selectedFiles.length)" />
+            <ReviewStartButton :busy="busy" :disabled="busy || removing || uploadBusy || !!uploadError || !canStart || !mode || !selectedAgents.length || (submission && !coveredFiles)" />
           </div>
         </fieldset>
       </form>

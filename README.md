@@ -1,6 +1,6 @@
 # AgentReview 多智能体代码评审系统
 
-AgentReview 支持源码文件、代码片段和 ZIP 项目。用户可查看文件分类与排除原因，按文件或目录选择评审范围，在结果中核对位置、证据与建议，并导出 Markdown 报告。
+AgentReview 支持源码文件、代码片段和 ZIP 项目。选择文件或 ZIP 后自动上传，用户可在评审前移除选中的上传条目，并查看文件分类与排除原因，按文件或目录选择评审范围，在结果中核对位置、证据与建议，并导出 Markdown 报告。
 
 | 模式 | 适用范围 | 执行方式 |
 |---|---|---|
@@ -8,7 +8,7 @@ AgentReview 支持源码文件、代码片段和 ZIP 项目。用户可查看文
 | AI | 18 个语言标识，含 JSX、TSX 和 Vue | LangChain 调用用户选择的 GLM、DeepSeek 或 OpenAI 模型，LangGraph 并行调度四个专业 Agent |
 | ZIP 项目级 AI | 混合语言项目 | Tree-sitter 建立静态索引，项目 Agent 在专业评审后抽样检查跨文件关系 |
 
-Vue 通过同源 API 访问 Spring Boot。Java 管理账号、项目、任务、证据核验、结果融合和报告。FastAPI 提供模型调用与 Agent 调度。MySQL 保存业务数据，由 Liquibase 管理结构。
+Vue 通过同源 API 访问 Spring Boot，列表删除和回弹动画使用 Motion。Java 管理账号、项目、任务、证据核验、结果融合和报告。FastAPI 提供模型调用与 Agent 调度。MySQL 保存业务数据，由 Liquibase 管理结构。
 
 ## 运行
 

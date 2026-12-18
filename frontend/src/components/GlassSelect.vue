@@ -196,7 +196,7 @@ watch(() => props.disabled, disabled => { if (disabled) closeMenu() })
 .glass-select-trigger[aria-expanded="true"] { border-color: var(--focus-ring); }
 .glass-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-placeholder, .glass-select-arrow { color: var(--ink-3); }
-.glass-select-arrow { transition: transform .24s ease; }
+.glass-select-arrow { transition: transform .26s var(--motion-spring); }
 [aria-expanded="true"] > .glass-select-arrow { transform: rotate(180deg); }
 .glass-select-menu {
   --row-height: 43px;
@@ -216,7 +216,7 @@ watch(() => props.disabled, disabled => { if (disabled) closeMenu() })
   opacity: 0;
   transform: translateY(var(--menu-offset)) scale(.98);
   transform-origin: top center;
-  transition: opacity .18s ease, transform .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
+  transition: opacity .18s ease, transform .27s var(--motion-spring), display .18s allow-discrete, overlay .18s allow-discrete;
   box-shadow: 0 12px 32px color-mix(in srgb, var(--accent) 16%, transparent), inset 0 0 8px var(--accent-soft);
 }
 .glass-select-menu[data-placement="above"] { --menu-offset: 6px; transform-origin: bottom center; }
@@ -249,7 +249,7 @@ watch(() => props.disabled, disabled => { if (disabled) closeMenu() })
   background: linear-gradient(135deg, var(--panel-2), var(--accent-soft));
   box-shadow: inset 0 1px color-mix(in srgb, var(--bg) 82%, transparent);
   transform: translateY(calc(var(--active-row) * (var(--row-height) + var(--row-gap))));
-  transition: transform .4s cubic-bezier(.5, 1.6, .4, 1);
+  transition: transform .34s var(--motion-spring);
   pointer-events: none;
 }
 .glass-select-indicator {

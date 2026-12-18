@@ -93,7 +93,7 @@ public class ReviewTaskService {
     @Transactional(rollbackFor = Exception.class)
     public CreateTaskVO create(Long userId, CreateTaskRequest request) {
         projectService.requireOwned(userId, request.projectId());
-        CodeSubmission submission = submissionService.requireOwned(userId, request.submissionId());
+        CodeSubmission submission = submissionService.lockOwned(userId, request.submissionId());
         if (!"READY".equalsIgnoreCase(submission.getStatus())) {
             throw new BizException(ErrorCode.ILLEGAL_STATE, "代码提交尚未就绪，无法发起评审");
         }

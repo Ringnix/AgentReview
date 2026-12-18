@@ -81,6 +81,12 @@ public class IssueService {
         if (query.getFilePath() != null && !query.getFilePath().isBlank()) {
             wrapper.like(ReviewIssue::getFilePath, query.getFilePath().trim());
         }
+        if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
+            String keyword = query.getKeyword().strip().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            String match = "%" + keyword + "%";
+            wrapper.and(group -> group.apply("title LIKE {0} ESCAPE '!'", match)
+                    .or().apply("file_path LIKE {0} ESCAPE '!'", match));
+        }
         wrapper.last(ORDER_BY_SEVERITY);
 
         Page<ReviewIssue> page = new Page<>(query.getCurrent(), query.getPageSize());
@@ -114,7 +120,8 @@ public class IssueService {
 
         return new IssueDetailVO(issue.getId(), issue.getTaskId(), issue.getFilePath(),
                 issue.getStartLine(), issue.getEndLine(), issue.getCategory(), issue.getSeverity(),
-                issue.getTitle(), issue.getDescription(), issue.getEvidence(), issue.getSuggestion(),
+                issue.getTitle(), IssueProse.description(issue.getDescription()), issue.getEvidence(),
+                IssueProse.suggestion(issue.getSuggestion()),
                 issue.getConfidence(), issue.getStatus(), issue.getVerifyFlag(),
                 conflictFlag(issue), issue.getRuleId(), sources, issue.getCreatedAt(),
                 issue.getStatusUpdatedAt());

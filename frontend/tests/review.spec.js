@@ -88,6 +88,19 @@ test('浏览器完成注册、项目、规则评审、证据反馈和报告导�
   await page.getByRole('link', { name: '查看问题' }).click()
   await expect(page.getByRole('heading', { name: /评审结果 #/ })).toBeVisible()
   const first = page.locator('tbody tr button').first()
+  await expect(first).toBeVisible()
+  const issueTitle = await first.innerText()
+  const issueSearch = page.getByRole('searchbox', { name: '问题名或文件名' })
+  await issueSearch.fill('没有匹配的问题标题')
+  await issueSearch.press('Enter')
+  await expect(page.getByText('没有符合条件的问题')).toBeVisible()
+  await issueSearch.fill('RuleSample.java')
+  await issueSearch.press('Enter')
+  await expect(first).toBeVisible()
+  await issueSearch.fill(issueTitle)
+  await issueSearch.press('Enter')
+  await expect(page.locator('tbody tr button').filter({ hasNotText: issueTitle })).toHaveCount(0)
+  await expect(first).toHaveText(issueTitle)
   await first.click()
   const drawer = page.getByRole('dialog', { name: '问题详情' })
   await expect(drawer.getByRole('heading', { name: '证据' })).toBeVisible()
@@ -196,12 +209,13 @@ test('ZIP 项目展示语言、排除原因和跨文件评审', async ({ page, r
   await page.locator('input[type=file]').setInputFiles({
     name: 'mixed-sample.zip', mimeType: 'application/zip', buffer: Buffer.from(fixture, 'base64'),
   })
-  await page.getByRole('button', { name: '上传并查看文件' }).click()
   await expect(page.getByText(/7 个文件 · 4 个可评审/)).toBeVisible()
   await page.getByText('查看文件清单').click()
   await expect(page.getByText(/命中 .gitignore/)).toBeVisible()
   await expect(page.getByText('Java 1 · TypeScript 2 · Python 1', { exact: false })
     .or(page.getByText('Python 1 · Java 1 · TypeScript 2', { exact: false }))).toBeVisible()
+  await expect(page.getByRole('button', { name: '移除 mixed-sample.zip' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '上传成功' })).toBeVisible()
   if (process.env.AGENTREVIEW_REVIEW_SCREENSHOT) {
     await page.locator('.review-grid').screenshot({
       path: process.env.AGENTREVIEW_REVIEW_SCREENSHOT,
@@ -234,6 +248,16 @@ test('ZIP 项目展示语言、排除原因和跨文件评审', async ({ page, r
     }
     await expect(page.getByRole('heading', { name: '评审结论' })).toBeVisible()
   }
+  if (process.env.AGENTREVIEW_TEST_AI !== '1') {
+    const discarded = page.waitForResponse(response => response.request().method() === 'DELETE'
+      && response.url().includes('/api/submissions/'))
+    await page.getByRole('button', { name: '移除 mixed-sample.zip' }).click()
+    await expect(page.locator('.item-burst')).toBeVisible()
+    await expect(page.getByRole('button', { name: '移除 mixed-sample.zip' })).toHaveCount(0)
+    expect((await discarded).ok()).toBe(true)
+    await expect(page.getByRole('button', { name: '开始评审' })).toBeDisabled()
+  }
+
 })
 
 test('多文件上传和指定文件评审，移动端可导航并保存资料', async ({ page, request }) => {
@@ -243,16 +267,23 @@ test('多文件上传和指定文件评审，移动端可导航并保存资料',
   await page.goto(`/review?projectId=${projectId}`)
   await page.getByText('代码文件', { exact: true }).click()
   await page.locator('input[type=file]').setInputFiles([
+    { name: 'Discard.java', mimeType: 'text/plain', buffer: Buffer.from('class Discard {}') },
     { name: 'RuleSample.java', mimeType: 'text/plain', buffer: Buffer.from(code) },
     { name: 'other.py', mimeType: 'text/plain', buffer: Buffer.from('def run(): return 1') },
   ])
-  await page.getByRole('button', { name: '上传并查看文件' }).click()
+  await expect(page.getByText(/3 个文件 · 3 个可评审/)).toBeVisible()
+  const discarded = page.waitForResponse(response => response.request().method() === 'DELETE'
+    && response.url().includes('/api/submissions/'))
+  await page.getByRole('button', { name: '移除 Discard.java' }).click()
+  await expect(page.locator('.item-burst')).toBeVisible()
+  await expect(page.getByRole('button', { name: '移除 Discard.java' })).toHaveCount(0)
+  expect((await discarded).ok()).toBe(true)
   await expect(page.getByText(/2 个文件 · 2 个可评审/)).toBeVisible()
   await selectOption(page, '评审范围', '指定文件')
   await page.getByText('查看文件清单').click()
   await expect(page.getByText('未配置规则', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('other.py')).toHaveCount(0)
-  await page.getByLabel('RuleSample.java').check()
+  await expect(page.getByRole('checkbox', { name: 'other.py' })).toHaveCount(0)
+  await page.getByRole('checkbox', { name: /RuleSample.java/ }).check()
   await selectOption(page, '评审模式', '规则评审 · PMD / Checkstyle')
   await page.getByRole('button', { name: '开始评审' }).click()
   await expect(page.getByText('已完成', { exact: true })).toBeVisible({ timeout: 20_000 })
@@ -303,4 +334,17 @@ test('AI 评审任务可在页面取消并重试', async ({ page, request }) => 
   await expect(page.getByText('已完成', { exact: true })).toBeVisible({ timeout: 40_000 })
   expect(page.url()).toBe(taskUrl)
   await expect(page.locator('tbody').getByText('成功', { exact: true }).first()).toBeVisible()
+})
+
+test('批量删除项目在服务端确认后播放粒子并收起对应条目', async ({ page, request }) => {
+  const token = await createSession(page, request)
+  await createProject(request, token, '要删除的项目')
+  await createProject(request, token, '要保留的项目')
+  await page.goto('/projects')
+  await page.getByRole('checkbox', { name: '选择项目 要删除的项目' }).check()
+  await page.getByRole('button', { name: /批量删除/ }).click()
+  await page.getByRole('dialog', { name: '批量删除项目' }).getByRole('button', { name: '删除', exact: true }).click()
+  await expect(page.locator('.item-burst')).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: '要删除的项目' })).toHaveCount(0)
+  await expect(page.getByRole('row').filter({ hasText: '要保留的项目' })).toBeVisible()
 })

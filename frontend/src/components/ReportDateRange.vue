@@ -117,7 +117,7 @@ function clear() {
   opacity: 0;
   transform: translateY(var(--calendar-offset, -5px)) scale(.98);
   transform-origin: var(--calendar-origin-x, 50%) var(--calendar-origin-y, top);
-  transition: opacity .18s ease, transform .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
+  transition: opacity .18s ease, transform .27s var(--motion-spring), display .18s allow-discrete, overlay .18s allow-discrete;
 }
 .calendar-panel[data-placement="above"] { --calendar-offset: 5px; --calendar-origin-y: bottom; }
 .calendar-panel:popover-open { opacity: 1; transform: none; }

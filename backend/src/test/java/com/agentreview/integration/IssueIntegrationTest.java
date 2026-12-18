@@ -7,12 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.agentreview.fusion.IssueNormalizer;
+import com.agentreview.entity.ReviewIssue;
+import com.agentreview.mapper.ReviewIssueMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -24,6 +27,9 @@ import org.springframework.test.web.servlet.MvcResult;
  * 每个用例使用独立用户与任务，不影响其他数据。
  */
 class IssueIntegrationTest extends IntegrationTestSupport {
+
+    @Autowired
+    private ReviewIssueMapper issueMapper;
 
     private static final String PASSWORD = "Passw0rd!123";
 
@@ -130,6 +136,37 @@ class IssueIntegrationTest extends IntegrationTestSupport {
         JsonNode unmatched = dataOf(listIssues(token, taskId, Map.of("filePath", "NoSuchFile.java")));
         assertThat(unmatched.path("total").asLong()).isZero();
         assertThat(unmatched.path("records")).isEmpty();
+    }
+
+    @Test
+    void searchesIssueTitleOrPathAndRendersLegacyNullPointerProseInChinese() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long taskId = runRuleTask(token, "问题关键词", SAMPLE_BAD_CODE);
+        Long issueId = firstIssueId(token, taskId);
+        ReviewIssue update = new ReviewIssue();
+        update.setId(issueId);
+        update.setTitle("空指针_示例");
+        update.setDescription("The method 'orderApi.getOrder(id)' may throw a NullPointerException if "
+                + "'orderApi' is null or if the 'id' passed to it is invalid, leading to a system crash.");
+        update.setSuggestion("Add null checks for 'orderApi' and handle the case where "
+                + "'orderApi.getOrder(id)' returns null.");
+        issueMapper.updateById(update);
+
+        assertThat(dataOf(listIssues(token, taskId, Map.of("keyword", "空指针_"))).path("total").asLong())
+                .isEqualTo(1);
+        assertThat(dataOf(listIssues(token, taskId, Map.of("keyword", "OrderService.java"))).path("total").asLong())
+                .isPositive();
+        assertThat(dataOf(listIssues(token, taskId, Map.of("keyword", "%"))).path("total").asLong())
+                .isZero();
+        assertThat(dataOf(listIssues(token, taskId, Map.of("keyword", "空指针", "status", "FIXED")))
+                .path("total").asLong()).isZero();
+
+        mockMvc.perform(get("/api/issues/" + issueId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.description").value(
+                        "若 orderApi 为 null，或传入的 id 无效，调用 orderApi.getOrder(id) 可能抛出空指针异常（NullPointerException），导致系统崩溃。"))
+                .andExpect(jsonPath("$.data.suggestion").value(
+                        "调用前检查 orderApi 是否为 null，并处理 orderApi.getOrder(id) 返回 null 的情况。"));
     }
 
     @Test

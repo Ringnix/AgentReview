@@ -8,8 +8,10 @@ import com.agentreview.dto.SnippetSubmitRequest;
 import com.agentreview.entity.CodeProject;
 import com.agentreview.entity.CodeSubmission;
 import com.agentreview.entity.SubmittedFile;
+import com.agentreview.entity.ReviewTask;
 import com.agentreview.mapper.CodeSubmissionMapper;
 import com.agentreview.mapper.SubmittedFileMapper;
+import com.agentreview.mapper.ReviewTaskMapper;
 import com.agentreview.util.FileHashUtil;
 import com.agentreview.util.ZipSafeExtractor;
 import com.agentreview.util.ProjectIgnore;
@@ -29,6 +31,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -43,19 +47,21 @@ public class SubmissionService {
 
     private final CodeSubmissionMapper submissionMapper;
     private final SubmittedFileMapper fileMapper;
+    private final ReviewTaskMapper taskMapper;
     private final ProjectService projectService;
     private final ZipSafeExtractor zipSafeExtractor;
     private final StorageProperties storageProperties;
     private final UploadProperties uploadProperties;
 
     public SubmissionService(CodeSubmissionMapper submissionMapper,
-                             SubmittedFileMapper fileMapper,
+                             SubmittedFileMapper fileMapper, ReviewTaskMapper taskMapper,
                              ProjectService projectService,
                              ZipSafeExtractor zipSafeExtractor,
                              StorageProperties storageProperties,
                              UploadProperties uploadProperties) {
         this.submissionMapper = submissionMapper;
         this.fileMapper = fileMapper;
+        this.taskMapper = taskMapper;
         this.projectService = projectService;
         this.zipSafeExtractor = zipSafeExtractor;
         this.storageProperties = storageProperties;
@@ -177,6 +183,38 @@ public class SubmissionService {
         fileMapper.insert(fileRow);
 
         return toVO(submission, List.of(fileRow));
+    }
+
+    @Transactional
+    public void discard(Long userId, Long submissionId) {
+        CodeSubmission submission = submissionMapper.lockById(submissionId);
+        if (submission == null) {
+            return;
+        }
+        projectService.requireOwned(userId, submission.getProjectId());
+        boolean inUse = taskMapper.exists(new LambdaQueryWrapper<ReviewTask>()
+                .eq(ReviewTask::getSubmissionId, submissionId));
+        if (inUse) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE, "该提交已用于评审任务");
+        }
+        fileMapper.delete(new LambdaQueryWrapper<SubmittedFile>()
+                .eq(SubmittedFile::getSubmissionId, submissionId));
+        submissionMapper.deleteById(submissionId);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                cleanupQuietly(submissionDir(submissionId));
+            }
+        });
+    }
+
+    public CodeSubmission lockOwned(Long userId, Long submissionId) {
+        CodeSubmission submission = submissionMapper.lockById(submissionId);
+        if (submission == null) {
+            throw new BizException(ErrorCode.FORBIDDEN);
+        }
+        projectService.requireOwned(userId, submission.getProjectId());
+        return submission;
     }
 
     public SubmissionVO detail(Long userId, Long submissionId) {

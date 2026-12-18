@@ -10,6 +10,7 @@ import com.agentreview.vo.SubmissionVO;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,6 +51,12 @@ public class SubmissionController {
     public Result<SubmissionVO> submitSnippet(@CurrentUser LoginUser loginUser,
                                               @Valid @RequestBody SnippetSubmitRequest request) {
         return Result.ok(submissionService.submitSnippet(loginUser.userId(), request));
+    }
+
+    @DeleteMapping("/{submissionId}")
+    public Result<Void> discard(@CurrentUser LoginUser loginUser, @PathVariable Long submissionId) {
+        submissionService.discard(loginUser.userId(), submissionId);
+        return Result.ok(null);
     }
 
     @GetMapping("/{submissionId}")

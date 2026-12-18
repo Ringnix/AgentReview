@@ -15,7 +15,7 @@ defineProps({ disabled: Boolean, busy: Boolean })
   </button>
 </template>
 <style scoped>
-.review-start { position: relative; display: flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 999px; padding: 10px 18px; background: #1c1a1c; color: #e0dae6; font-weight: 650; isolation: isolate; transition: transform .45s ease, box-shadow .45s ease, color .45s ease; }
+.review-start { position: relative; display: flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 999px; padding: 10px 18px; background: #1c1a1c; color: #e0dae6; font-weight: 650; isolation: isolate; transition: transform .34s var(--motion-press), box-shadow .45s ease, color .45s ease; }
 .review-start::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; border-radius: inherit; background: linear-gradient(0deg, #8d62d8, #6039d6); transition: opacity .45s ease; }
 .review-sparkle { fill: currentColor; transition: transform .8s ease; }
 .review-start:not(:disabled):is(:hover, :focus-visible) { color: white; transform: translateY(-2px); box-shadow: inset 0 1px #fff6, inset 0 -3px #0003, 0 0 0 4px #a47cf326, 0 8px 40px #9917ff55; }

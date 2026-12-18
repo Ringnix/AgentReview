@@ -25,7 +25,7 @@ function startMotion(element) {
   motion = element.animate([
     { opacity: 0, transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})` },
     { opacity: 1, transform: 'translate(0, 0) scale(1)' },
-  ], { duration: 240, easing: 'cubic-bezier(.2, .7, .25, 1)', fill: 'both' })
+  ], { duration: 290, easing: getComputedStyle(element).getPropertyValue('--motion-spring').trim(), fill: 'both' })
 }
 
 watch(open, async value => {

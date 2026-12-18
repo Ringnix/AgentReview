@@ -6,7 +6,7 @@ MIT License, Copyright (c) chase2k25 (chandu.exe)
 import { computed, useId } from 'vue'
 
 const selected = defineModel(String)
-const props = defineProps({ options: { type: Array, required: true } })
+const props = defineProps({ options: { type: Array, required: true }, disabled: Boolean })
 const id = useId()
 const activeIndex = computed(() => props.options.findIndex(option => option.key === selected.value))
 </script>
@@ -16,7 +16,7 @@ const activeIndex = computed(() => props.options.findIndex(option => option.key 
     :style="{ '--option-count': options.length, '--selected-index': activeIndex }">
     <template v-for="option in options" :key="option.key">
       <input :id="`${id}-${option.key}`" v-model="selected" class="sr-only" type="radio"
-        :name="id" :value="option.key">
+        :name="id" :value="option.key" :disabled="disabled">
       <label :for="`${id}-${option.key}`">
         <component :is="option.icon" :size="15" aria-hidden="true" />
         <span>{{ option.label }}</span>
@@ -67,7 +67,7 @@ const activeIndex = computed(() => props.options.findIndex(option => option.key 
   background: linear-gradient(135deg, var(--bg), color-mix(in srgb, var(--bg) 77%, var(--panel-2)));
   box-shadow: 0 2px 7px var(--focus-ring), inset 0 1px var(--bg);
   transform: translateX(calc(var(--selected-index) * 100%));
-  transition: transform .5s cubic-bezier(.37, 1.95, .66, .56);
+  transition: transform .4s var(--motion-spring);
   pointer-events: none;
 }
 @media (max-width: 405px) {

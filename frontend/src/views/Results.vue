@@ -21,8 +21,8 @@ const statusFilters = selectOptions(issueStatus, '全部状态')
 const statusOptions = selectOptions(issueStatus)
 const route = useRoute()
 const page = ref(1)
-const filterPath = ref('')
-const filters = reactive({ severity: '', category: '', status: '', filePath: '' })
+const searchTerm = ref('')
+const filters = reactive({ severity: '', category: '', status: '', keyword: '' })
 const issueId = ref(null)
 const drawer = ref(false)
 const drawerOrigin = ref(null)
@@ -52,7 +52,13 @@ const lineEntries = computed(() => (source.data.value?.content || '').split(/\r?
 const fileIndex = computed(() => new Map(submission.data.value?.fileTree.map(file => [file.path, file]) || []))
 const sourceFile = computed(() => fileIndex.value.get(issue.data.value?.filePath))
 const needsReview = value => value.verifyFlag !== 'VERIFIED' || (value.confidence != null && value.confidence < 0.7) || value.conflictFlag === 1
-watch(taskId, () => { drawer.value = false; issueId.value = null; page.value = 1 })
+watch(taskId, () => {
+  drawer.value = false
+  issueId.value = null
+  page.value = 1
+  searchTerm.value = ''
+  filters.keyword = ''
+})
 watch(issue.data, value => { selectedStatus.value = value?.status || ''; fileId.value = null })
 watch(source.data, async value => {
   if (!value) return
@@ -83,16 +89,16 @@ async function saveStatus() {
   <div class="page-flow">
     <header class="page-heading">
       <div><BackLink v-if="taskId()" to="/results">返回评审结果</BackLink>
-        <h1>{{ taskId() ? `评审结果 #${taskId()}` : '评审结果' }}</h1><p>{{ taskId() ? '按文件、严重程度与处理状态定位问题。' : '选择一个已完成的任务，查看其问题与证据。' }}</p></div>
+        <h1>{{ taskId() ? `评审结果 #${taskId()}` : '评审结果' }}</h1><p>{{ taskId() ? '按问题名、文件名、严重程度和处理状态定位问题。' : '选择一个已完成的任务，查看其问题与证据。' }}</p></div>
       <RouterLink v-if="taskId()" class="button button-outline" :to="`/reports/${taskId()}`"><FileCheck2 :size="16" /> 查看报告</RouterLink>
     </header>
     <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" @retry="refresh">
       <section v-if="data" class="panel table-panel">
-        <form v-if="taskId()" class="toolbar" role="search" aria-label="评审问题搜索" @submit.prevent="page = 1; filters.filePath = filterPath.trim()">
+        <form v-if="taskId()" class="toolbar" role="search" aria-label="评审问题搜索" @submit.prevent="page = 1; filters.keyword = searchTerm.trim()">
           <GlassSelect v-model="filters.severity" label="严重程度" :options="severityOptions" @change="page = 1" />
           <GlassSelect v-model="filters.category" label="问题类别" :options="categoryOptions" @change="page = 1" />
           <GlassSelect v-model="filters.status" label="问题状态" :options="statusFilters" @change="page = 1" />
-          <SearchField v-model="filterPath" type="search" aria-label="文件路径" placeholder="按文件路径搜索" submit-label="搜索" />
+          <SearchField v-model="searchTerm" type="search" aria-label="问题名或文件名" placeholder="搜索问题名或文件名" submit-label="搜索" />
         </form>
         <StateBlock v-if="!data.records.length" empty :message="taskId() ? '没有符合条件的问题' : '还没有已完成的任务'" />
         <div v-else class="table-scroll" tabindex="0" role="region" :aria-label="taskId() ? '评审问题列表' : '已完成评审列表'">

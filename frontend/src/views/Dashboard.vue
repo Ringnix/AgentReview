@@ -43,7 +43,6 @@ const severityMax = computed(() => Math.max(1, ...severityRows.value.map(row => 
         <span class="spark" aria-hidden="true" />
         <h2>从源码到可追溯的问题</h2>
         <RouterLink class="button button-primary" to="/review"><Plus :size="17" /> 发起评审</RouterLink>
-        <RouterLink class="hero-link" to="/projects">查看项目 <ArrowRight :size="15" /></RouterLink>
       </div>
       <AgentMap />
     </section>
