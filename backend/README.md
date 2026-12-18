@@ -1,6 +1,6 @@
 # backend —— Spring Boot 业务后端
 
-后端包含认证、项目、提交、双模式评审、任务取消与重试、问题反馈、报告和统计。首次部署参见[部署说明](../docs/综合拓展/07-部署与验收.md)。
+后端包含认证、项目、提交、双模式评审、任务取消与重试、问题反馈、报告和统计。Windows 使用根目录的 AgentReview.bat 一体启停。backend/start.bat、backend/start-ai.bat 和 backend/stop.bat 是指向同一入口的后端快捷方式。首次部署参见[部署说明](../docs/综合拓展/07-部署与验收.md)。
 
 ## 职责
 
@@ -50,3 +50,7 @@ client      → Python AI 服务客户端
 - 异常不吞、不外抛 SQL 与堆栈；日志带 traceId，不记录敏感值
 - 数据库密码、JWT 签名密钥和服务间共享密钥通过环境变量配置。个人模型 Key 按账号和提供方加密写入 `review_credential`，同提供方的环境变量作为可选默认值。
 - 统计聚合统一走 `DashboardMapper` 的参数化 `@Select`，不在 Java 侧全量加载后统计
+
+## 多语言提交与报告
+
+JGit 6.10.1 用于匹配 ZIP 内各级 .gitignore。Commons Compress 读取 ZIP 中央目录并限制文件、路径和解压体积。服务启动时由 Liquibase 管理数据结构。文件缺少分类元数据时根据 isJava 解释。上传结果包含 reviewableFileCount，清单展示语言、类别、置信度和排除原因。RULE 仅覆盖 Java。支持语言、范围和内部 AI 请求见 [API 契约](../docs/综合拓展/02-API契约与错误码.md)。

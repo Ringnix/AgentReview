@@ -9,7 +9,7 @@ import { useRoute } from 'vue-router'
 import { ChevronRight, ListChecks } from '@lucide/vue'
 import { ElMessage } from '../ui-feedback'
 import { api, downloadReport } from '../api'
-import { agents, categories, conclusions, dateTime, modes, severities } from '../labels'
+import { agents, categories, conclusions, dateTime, languages, modes, severities } from '../labels'
 import { useResource } from '../useResource'
 import Pill from '../components/Pill.vue'
 import StateBlock from '../components/StateBlock.vue'
@@ -81,6 +81,7 @@ async function download() {
         <section class="panel detail-panel"><header class="panel-heading"><h2>问题统计</h2><strong>{{ data.statistics?.total ?? 0 }} 条问题</strong></header><div class="report-stats">
           <div><h3>严重程度</h3><dl><div v-for="(label, key) in severities" :key="key"><dt>{{ label }}</dt><dd>{{ data.statistics?.bySeverity?.[key] || 0 }}</dd></div></dl></div>
           <div><h3>问题类别</h3><dl><div v-for="(label, key) in categories" :key="key"><dt>{{ label }}</dt><dd>{{ data.statistics?.byCategory?.[key] || 0 }}</dd></div></dl></div>
+          <div v-if="data.statistics?.byLanguage"><h3>评审文件</h3><p>{{ data.statistics.reviewedFiles }} / {{ data.statistics.submittedFiles }} 个文件</p><dl><div v-for="(count, language) in data.statistics.byLanguage" :key="language"><dt>{{ languages[language] || language }}</dt><dd>{{ count }}</dd></div></dl></div>
           <div><h3>评审来源</h3><dl><div v-for="(label, key) in agents" :key="key"><dt>{{ label }}</dt><dd>{{ data.statistics?.byAgent?.[key] || 0 }}</dd></div></dl></div>
         </div></section>
       </div>

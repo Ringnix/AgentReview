@@ -1,29 +1,25 @@
 """模型适配层。
 
 统一接口封装，替换模型不影响业务代码。
-模型调用使用成熟库 openai SDK（GLM 为 OpenAI 兼容接口），不手写 HTTP 客户端。
+模型调用通过 LangChain ChatOpenAI 接入兼容 Chat Completions 的提供方。
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 from typing import Protocol
 
+import httpx
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from langsmith import tracing_context
 from loguru import logger
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from app.config import Settings
-
-
-class LlmError(Exception):
-    """模型调用异常。"""
-
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+from app.errors import LlmError
+from app.output import TEXT_OUTPUT, decode_json
 
 
 # 可重试错误（详细设计 §9.3）：网络超时、连接失败、HTTP 5xx、HTTP 429、
@@ -42,56 +38,39 @@ def should_retry(exc: BaseException) -> bool:
     return isinstance(exc, LlmError) and exc.code in RETRYABLE_CODES
 
 
-_FENCE_PATTERN = re.compile(r"^\s*```(?:json|JSON)?\s*\n(.*?)\n\s*```\s*$", re.DOTALL)
-
-
-def is_valid_json(content: str) -> bool:
-    """校验模型输出是否为合法 JSON，容忍 Markdown 围栏（实测 E-01）。"""
-    text = content.strip()
-    match = _FENCE_PATTERN.match(text)
-    if match:
-        text = match.group(1)
-    try:
-        json.loads(text)
-        return True
-    except (json.JSONDecodeError, ValueError):
-        return False
-
-
-def read_issue_list(content: str) -> list:
-    """读取单次模型输出，保留每条原始问题供 Java 校验。"""
-    text = content.strip()
-    match = _FENCE_PATTERN.fullmatch(text)
-    value = json.loads(match.group(1) if match else text)
-    if isinstance(value, list):
-        return value
-    if isinstance(value, dict):
-        for key in ("issues", "results", "findings", "problems"):
-            if isinstance(value.get(key), list):
-                return value[key]
-    raise LlmError("INVALID_SCHEMA", "模型输出缺少问题列表")
-
-
 class LlmClient(Protocol):
     def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
         """返回 (内容, prompt_tokens, completion_tokens)。"""
         ...
 
 
-class GlmClient:
-    """智谱 GLM 实现。"""
+class LangChainLlmClient:
+    """通过同一模型接口保留各提供方的请求参数。"""
 
-    def __init__(self, settings: Settings, provider: str = "GLM"):
-        from openai import OpenAI
-
-        self._settings = settings
-        self._provider = provider
-        self._client = OpenAI(
-            api_key=settings.glm_api_key,
-            base_url=settings.glm_base_url,
-            timeout=settings.agent_timeout_seconds,
-            max_retries=0,
-        )
+    def __init__(self, settings: Settings, provider: str = "GLM",
+                 *, http_client: httpx.Client | None = None):
+        self._http = http_client or httpx.Client(timeout=settings.agent_timeout_seconds)
+        # ChatOpenAI renames its max_tokens argument. Compatible providers retain
+        # the legacy field through the SDK's HTTP body extension.
+        extra_body = None if provider == "OPENAI" else {"max_tokens": settings.max_tokens}
+        if provider == "DEEPSEEK":
+            extra_body["thinking"] = {"type": "disabled"}
+        try:
+            self._model = ChatOpenAI(
+                model=settings.glm_model,
+                api_key=settings.glm_api_key,
+                base_url=settings.glm_base_url,
+                timeout=settings.agent_timeout_seconds,
+                max_retries=0,
+                use_responses_api=False,
+                max_completion_tokens=settings.max_tokens if provider == "OPENAI" else None,
+                temperature=settings.temperature if provider != "OPENAI" else None,
+                extra_body=extra_body,
+                http_client=self._http,
+            )
+        except Exception as exc:
+            self._http.close()
+            raise LlmError("LLM_CONFIG_ERROR", "无法初始化模型客户端，请检查模型配置") from exc
 
     @retry(
         stop=stop_after_attempt(2),
@@ -101,42 +80,34 @@ class GlmClient:
     )
     def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
         try:
-            response = self._client.chat.completions.create(
-                model=self._settings.glm_model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                **({"max_completion_tokens": self._settings.max_tokens} if self._provider == "OPENAI"
-                   else {"temperature": self._settings.temperature, "max_tokens": self._settings.max_tokens}),
-                extra_body={"thinking": {"type": "disabled"}} if self._provider == "DEEPSEEK" else None,
-                # 实测 E-01：该参数可消除 Markdown 围栏；仍保留 Java 侧围栏剥离兜底
-                response_format={"type": "json_object"},
-            )
+            with tracing_context(enabled=False):
+                response = self._model.invoke(
+                    [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)],
+                    response_format={"type": "json_object"},
+                )
+                text = TEXT_OUTPUT.invoke(response).strip()
         except LlmError:
             raise
         except Exception as exc:  # noqa: BLE001 - 统一映射为可分类错误
             raise _map_error(exc) from exc
 
-        content = response.choices[0].message.content if response.choices else None
-        usage = getattr(response, "usage", None)
-        prompt_tokens = getattr(usage, "prompt_tokens", None) if usage else None
-        completion_tokens = getattr(usage, "completion_tokens", None) if usage else None
+        metadata = response.response_metadata.get("token_usage")
+        if metadata:
+            prompt_tokens = metadata.get("prompt_tokens")
+            completion_tokens = metadata.get("completion_tokens")
+        else:
+            usage = response.usage_metadata or {}
+            prompt_tokens = usage.get("input_tokens")
+            completion_tokens = usage.get("output_tokens")
 
-        text = (content or "").strip()
-        if not text:
-            # 实测 E-04：空内容可重试，仍失败则由编排器标记 Agent 失败
-            raise LlmError("PARSE_EMPTY", "模型返回空内容")
-        if not is_valid_json(text):
-            # 非法 JSON 可重试；Java 侧仍保留解析兜底，但不再静默丢弃
-            raise LlmError("PARSE_ERROR", "模型输出不是合法 JSON")
+        decode_json(text)
         return text, prompt_tokens, completion_tokens
 
     def close(self) -> None:
-        self._client.close()
+        self._http.close()
 
 
-def configured_client(settings: Settings, snapshot: str, api_key: str | None = None) -> GlmClient:
+def configured_client(settings: Settings, snapshot: str, api_key: str | None = None) -> LangChainLlmClient:
     provider, _, model = snapshot.partition(":")
     endpoints = {
         "GLM": settings.glm_base_url,
@@ -148,7 +119,7 @@ def configured_client(settings: Settings, snapshot: str, api_key: str | None = N
     key = api_key or (settings.glm_api_key if provider == "GLM" else os.environ.get(f"{provider}_API_KEY"))
     if not key or not key.strip():
         raise LlmError("LLM_CONFIG_ERROR", f"未配置 {provider}_API_KEY")
-    return GlmClient(settings.model_copy(update={
+    return LangChainLlmClient(settings.model_copy(update={
         "glm_api_key": key, "glm_base_url": endpoints[provider], "glm_model": model,
     }), provider)
 
@@ -157,19 +128,26 @@ def _map_error(exc: Exception) -> LlmError:
     """把 SDK 异常映射为可分类错误码。"""
     name = type(exc).__name__
     text = str(exc).lower()
+    status_code = getattr(exc, "status_code", None)
 
-    if any(marker in text for marker in ("insufficient_quota", "insufficient balance",
-                                          "billing_hard_limit", "余额不足", "额度不足")):
+    if status_code == 402 or any(marker in text for marker in ("insufficient_quota", "insufficient balance",
+                                                               "billing_hard_limit", "余额不足", "额度不足")):
         return LlmError("LLM_QUOTA_EXCEEDED", "AI 服务额度或余额不足，请检查提供方账户")
-    if "authentication" in name.lower() or "401" in text or "403" in text:
+    if status_code in (401, 403) or "authentication" in name.lower() or "401" in text or "403" in text:
         return LlmError("LLM_AUTH_ERROR", "模型鉴权失败，请检查 API Key 和模型访问权限")
-    if "ratelimit" in name.lower() or "429" in text:
+    if status_code == 429 or "ratelimit" in name.lower() or "429" in text:
         return LlmError("LLM_RATE_LIMIT", "模型请求频率受限，请稍后重试")
+    if status_code in (400, 404, 422):
+        message = "模型不接受 JSON 输出参数，请切换支持 JSON 输出的模型" if (
+            "response_format" in text or "json_object" in text
+        ) else "模型或请求参数不可用，请检查模型 ID 和提供方配置"
+        return LlmError("LLM_CONFIG_ERROR", message)
     if "timeout" in name.lower() or "timed out" in text:
         return LlmError("LLM_NETWORK_ERROR", "模型请求超时")
     if "connection" in name.lower() or "connect" in text:
         return LlmError("LLM_NETWORK_ERROR", "无法连接 AI 服务，请检查网络后重试")
-    if "internalserver" in name.lower() or "500" in text or "502" in text or "503" in text:
+    if (status_code is not None and 500 <= status_code < 600
+            or "internalserver" in name.lower() or "500" in text or "502" in text or "503" in text):
         return LlmError("LLM_SERVER_ERROR", "模型服务端错误")
     return LlmError("LLM_UNKNOWN_ERROR", f"模型调用失败：{name}")
 
@@ -178,7 +156,7 @@ class MockLlmClient:
     """测试用 Mock，不调用网络。"""
 
     def __init__(self, payload: dict | None = None):
-        self._payload = payload or {
+        self._payload = payload if payload is not None else {
             "issues": [
                 {
                     "file_path": "Mock.java",
@@ -197,10 +175,15 @@ class MockLlmClient:
 
     def chat(self, system_prompt: str, user_prompt: str) -> tuple[str, int | None, int | None]:
         logger.debug("Mock 模型调用")
-        return json.dumps(self._payload, ensure_ascii=False), 10, 20
+        payload = self._payload
+        if any(issue.get("file_path") == "Mock.java" for issue in payload.get("issues", [])):
+            path = next((line.removeprefix("文件路径：") for line in user_prompt.splitlines()
+                         if line.startswith("文件路径：")), "Mock.java")
+            payload = {"issues": [{**issue, "file_path": path} for issue in payload["issues"]]}
+        return json.dumps(payload, ensure_ascii=False), 10, 20
 
 
 def build_client(settings: Settings, use_mock: bool = False) -> LlmClient:
     if use_mock or not settings.ai_mode_available:
         return MockLlmClient()
-    return GlmClient(settings)
+    return LangChainLlmClient(settings)

@@ -100,20 +100,24 @@ class SubmissionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("上传非 Java 文件返回 40003")
-    void shouldRejectNonJavaUpload() throws Exception {
+    @DisplayName("上传 Python 与未知文件时保留路径与分类")
+    void shouldClassifyNonJavaUpload() throws Exception {
         String token = registerAndLogin(uniqueUsername(), PASSWORD);
-        Long projectId = createProject(token, "文件项目");
-
-        MockMultipartFile file = new MockMultipartFile(
-                "files", "readme.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
-
+        Long projectId = createProject(token, "多语言文件项目");
+        MockMultipartFile python = new MockMultipartFile(
+                "files", "src/main.py", "text/plain", "print(1)".getBytes(StandardCharsets.UTF_8));
+        MockMultipartFile notes = new MockMultipartFile(
+                "files", "notes.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
         mockMvc.perform(multipart("/api/submissions/files")
-                        .file(file)
+                        .file(python).file(notes)
                         .param("projectId", String.valueOf(projectId))
                         .header(HttpHeaders.AUTHORIZATION, bearer(token)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40003));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.javaFileCount").value(0))
+                .andExpect(jsonPath("$.data.reviewableFileCount").value(1))
+                .andExpect(jsonPath("$.data.fileTree[0].fileKind").value("UNKNOWN"))
+                .andExpect(jsonPath("$.data.fileTree[1].language").value("python"))
+                .andExpect(jsonPath("$.data.fileTree[1].path").value("src/main.py"));
     }
 
     @Test
@@ -125,7 +129,14 @@ class SubmissionIntegrationTest extends IntegrationTestSupport {
         byte[] zip = buildZip(Map.of(
                 "src/Main.java", "public class Main {}",
                 "src/Util.java", "public class Util {}",
-                "README.md", "# readme"));
+                "README.md", "# readme",
+                "app/handler.py", "print(1)",
+                "ui/index.ts", "export const ready = true",
+                "application.yml", "server: {}",
+                "package.json", "{\"name\":\"sample\"}",
+                "node_modules/pkg/index.js", "export default 1",
+                ".gitignore", "local.py",
+                "local.py", "print(0)"));
 
         MockMultipartFile file = new MockMultipartFile(
                 "file", "project.zip", "application/zip", zip);
@@ -136,8 +147,9 @@ class SubmissionIntegrationTest extends IntegrationTestSupport {
                         .header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.submitType").value("ZIP"))
-                .andExpect(jsonPath("$.data.fileCount").value(3))
-                .andExpect(jsonPath("$.data.javaFileCount").value(2));
+                .andExpect(jsonPath("$.data.fileCount").value(10))
+                .andExpect(jsonPath("$.data.javaFileCount").value(2))
+                .andExpect(jsonPath("$.data.reviewableFileCount").value(4));
     }
 
     @Test
@@ -159,19 +171,34 @@ class SubmissionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("ZIP 中没有 Java 文件时返回 42204")
-    void shouldRejectZipWithoutJava() throws Exception {
+    @DisplayName("无 Java 的混合项目可提交，但无法运行 Java 规则")
+    void shouldUploadZipWithoutJavaAndRejectRuleTask() throws Exception {
         String token = registerAndLogin(uniqueUsername(), PASSWORD);
         Long projectId = createProject(token, "无 Java 项目");
 
-        byte[] zip = buildZip(Map.of("README.md", "# readme"));
+        byte[] zip = buildZip(Map.of("README.md", "# readme",
+                "app/handler.py", "print(1)",
+                "ui/index.ts", "export const ready = true",
+                "application.yml", "server: {}",
+                "package.json", "{\"name\":\"sample\"}",
+                "node_modules/pkg/index.js", "export default 1",
+                ".gitignore", "local.py",
+                "local.py", "print(0)"));
         MockMultipartFile file = new MockMultipartFile(
                 "file", "nojava.zip", "application/zip", zip);
 
-        mockMvc.perform(multipart("/api/submissions/zip")
+        MvcResult upload = mockMvc.perform(multipart("/api/submissions/zip")
                         .file(file)
                         .param("projectId", String.valueOf(projectId))
                         .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewableFileCount").value(2))
+                .andReturn();
+        mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("projectId", projectId,
+                                "submissionId", dataOf(upload).path("submissionId").asLong(), "reviewMode", "RULE"))))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value(42204));
     }

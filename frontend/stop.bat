@@ -1,2 +1,3 @@
 @echo off
-"%~dp0..\scripts\service-console.bat" "%~dp0stop.ps1"
+call "%~dp0..\AgentReview.bat" -Component Frontend -Mode stop %*
+exit /b %errorlevel%

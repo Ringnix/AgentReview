@@ -29,3 +29,5 @@ databaseChangeLog:
       file: db/changelog/changes/014-task-review-model.yaml
   - include:
       file: db/changelog/changes/015-review-credential.yaml
+  - include:
+      file: db/changelog/changes/016-file-classification.yaml

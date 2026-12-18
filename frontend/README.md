@@ -6,6 +6,8 @@ Vue 3、Vite、Axios 和 Vue Router。界面样式采用 Uiverse 表单与控件
 
 ## 启动
 
+Windows 下可用根目录的 AgentReview.bat 一体启停。frontend/start.bat 和 frontend/stop.bat 通过同一入口单独管理前端。
+
 先按[项目说明](../README.md)启动 Java 后端和 MySQL。使用 AI 模式时，再启动 Python 服务，并在系统设置中填写个人 API Key，或使用已配置的服务端默认密钥。
 
 ```powershell
@@ -52,7 +54,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-如果本机已经安装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge`。配置真实 GLM 且启动 Python 后，设置 `AGENTREVIEW_TEST_AI=1` 来额外执行真实 AI 的取消与重试测试。
+如果本机已经安装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge`。启动已配置的后端和 AI 服务后，设置 `AGENTREVIEW_TEST_AI=1` 运行 ZIP AI 分析和取消、重试用例。实际连接的模型由服务端配置决定。测试环境可使用本机模拟模型。`AGENTREVIEW_EXPECT_FIXTURE_ISSUE=1` 只用于返回固定跨文件发现的模拟模型。
 
 当前后端支持 Markdown 导出和个人 AI 模型配置。任务日志可在任务中心查看。PDF 导出、报告对比与系统级日志仍待扩展。
 
@@ -64,3 +66,9 @@ npm run test:e2e
 - 报告需展示评审覆盖范围说明（部分 Agent 失败时显著提示）
 - 低置信度与证据不可验证的问题需有"待人工确认"标识
 - 登录令牌保存在当前浏览器标签页的会话存储，退出或登录失效时清除。个人 API Key 经认证请求提交，接口只返回配置状态。
+
+## 多语言上传与范围
+
+在「发起评审」可提交代码片段、选取代码文件或上传 ZIP 项目。ZIP 保留目录，上传预览显示语言、文件分类和排除原因。选择「指定文件」后可以勾选文件或目录，显式选择可以纳入仅由 .gitignore 排除的源文件。RULE 只提供 Java 文件选项，AI 支持 18 个语言标识（含 JSX、TSX 和 Vue），ZIP AI 任务还会执行抽样项目级分析。结果和报告可查看语言、跨文件发现与覆盖统计。
+
+页面复用项目内的组件和主题，上传控件基于 [Uiverse 的文件上传组件](https://uiverse.io/Yaya12085/nasty-wolverine-41)。

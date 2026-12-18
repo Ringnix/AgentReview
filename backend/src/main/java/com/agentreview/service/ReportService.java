@@ -161,13 +161,13 @@ public class ReportService {
 
     private ReportStatistics parseStatistics(String statisticsJson) {
         if (statisticsJson == null || statisticsJson.isBlank()) {
-            return new ReportStatistics(0, Map.of(), Map.of(), Map.of());
+            return new ReportStatistics(0, Map.of(), Map.of(), Map.of(), Map.of(), null, null);
         }
         try {
             return objectMapper.readValue(statisticsJson, ReportStatistics.class);
         } catch (Exception e) {
             log.warn("报告统计解析失败，返回空统计", e);
-            return new ReportStatistics(0, Map.of(), Map.of(), Map.of());
+            return new ReportStatistics(0, Map.of(), Map.of(), Map.of(), Map.of(), null, null);
         }
     }
 

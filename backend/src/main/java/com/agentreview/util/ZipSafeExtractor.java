@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.compress.archivers.ArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
-import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
+import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.springframework.stereotype.Component;
 
@@ -56,27 +56,34 @@ public class ZipSafeExtractor {
         long totalBytes = 0L;
         int entryCount = 0;
 
-        try (InputStream fis = Files.newInputStream(zipPath);
-             ZipArchiveInputStream zis = new ZipArchiveInputStream(fis)) {
-            ZipArchiveEntry entry;
-            while ((entry = zis.getNextEntry()) != null) {
+        try (ZipFile archive = ZipFile.builder().setPath(zipPath).get()) {
+            var entries = archive.getEntries();
+            while (entries.hasMoreElements()) {
+                ZipArchiveEntry entry = entries.nextElement();
                 entryCount++;
                 checkEntryCount(entryCount);
                 String name = entry.getName();
 
-                validateEntryName(name);
+                String relative = safeRelativePath(entry.isDirectory() && name.endsWith("/")
+                        ? name.substring(0, name.length() - 1) : name);
 
-                if (entry.isDirectory()) {
-                    continue;
-                }
                 if (isSymLink(entry)) {
                     throw new BizException(ErrorCode.ZIP_UNSAFE, "压缩包包含符号链接，已拒绝");
                 }
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                if (!archive.canReadEntryData(entry)) {
+                    throw new BizException(ErrorCode.ZIP_UNSAFE, "压缩包条目使用不支持的格式");
+                }
 
-                Path resolved = resolveSafely(root, name);
+                Path resolved = resolveSafely(root, relative);
                 Files.createDirectories(resolved.getParent());
 
-                long written = writeEntry(zis, resolved);
+                long written;
+                try (InputStream input = archive.getInputStream(entry)) {
+                    written = writeEntry(input, resolved);
+                }
                 totalBytes += written;
                 checkUncompressedSize(totalBytes);
 
@@ -95,19 +102,23 @@ public class ZipSafeExtractor {
     }
 
     /** 校验条目名：拒绝绝对路径与父目录穿越。 */
-    private void validateEntryName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new BizException(ErrorCode.ZIP_UNSAFE, "压缩包包含空条目名");
+    public static String safeRelativePath(String name) {
+        if (name == null || name.isBlank() || name.length() > 500) {
+            throw new BizException(ErrorCode.ZIP_UNSAFE, "文件路径为空或超过长度上限");
         }
         String normalized = name.replace('\\', '/');
-        if (normalized.startsWith("/") || normalized.matches("^[A-Za-z]:.*")) {
-            throw new BizException(ErrorCode.ZIP_UNSAFE, "压缩包包含绝对路径条目，已拒绝");
+        String[] segments = normalized.split("/", -1);
+        if (segments.length > 32) {
+            throw new BizException(ErrorCode.ZIP_UNSAFE, "文件目录超过 32 层");
         }
-        for (String segment : normalized.split("/")) {
-            if ("..".equals(segment)) {
-                throw new BizException(ErrorCode.ZIP_UNSAFE, "压缩包包含路径穿越条目，已拒绝");
+        for (String segment : segments) {
+            if (segment.isBlank() || segment.length() > 255 || segment.endsWith(".")
+                    || segment.endsWith(" ") || segment.matches(".*[<>:\"|?*\\p{Cntrl}].*")
+                    || segment.matches("(?i)(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\\..*)?")) {
+                throw new BizException(ErrorCode.ZIP_UNSAFE, "文件路径包含非法名称");
             }
         }
+        return normalized;
     }
 
     /** 解析目标路径并确保其位于 root 之内。 */
@@ -130,7 +141,8 @@ public class ZipSafeExtractor {
     private long writeEntry(InputStream in, Path target) throws IOException {
         long written = 0L;
         byte[] buffer = new byte[8192];
-        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(target))) {
+        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(target, java.nio.file.StandardOpenOption.CREATE_NEW,
+                java.nio.file.StandardOpenOption.WRITE))) {
             int n;
             while ((n = in.read(buffer)) > 0) {
                 written += n;

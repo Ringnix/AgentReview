@@ -10,5 +10,6 @@ import java.util.Map;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ReportStatistics(int total, Map<String, Integer> bySeverity,
-                               Map<String, Integer> byCategory, Map<String, Integer> byAgent) {
+                               Map<String, Integer> byCategory, Map<String, Integer> byAgent,
+                               Map<String, Integer> byLanguage, Integer submittedFiles, Integer reviewedFiles) {
 }

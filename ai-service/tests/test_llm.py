@@ -4,27 +4,33 @@ from __future__ import annotations
 
 import json
 
-from app.llm import LlmError, is_valid_json, should_retry
+import pytest
+
+from app.llm import LlmError, should_retry
+from app.output import decode_json
 
 
 class TestIsValidJson:
     def test_accepts_object(self) -> None:
-        assert is_valid_json('{"issues": []}')
+        assert decode_json('{"issues": []}') == {"issues": []}
 
     def test_accepts_bare_array(self) -> None:
-        assert is_valid_json('[{"file_path": "A.java"}]')
+        assert decode_json('[{"file_path": "A.java"}]') == [{"file_path": "A.java"}]
 
     def test_accepts_fenced_json(self) -> None:
-        assert is_valid_json('```json\n{"issues": []}\n```')
+        assert decode_json('```json\n{"issues": []}\n```') == {"issues": []}
 
     def test_rejects_plain_text(self) -> None:
-        assert not is_valid_json("not json at all")
+        with pytest.raises(LlmError, match="不是合法 JSON"):
+            decode_json("not json at all")
 
     def test_rejects_truncated_json(self) -> None:
-        assert not is_valid_json('{"issues": [')
+        with pytest.raises(LlmError, match="不是合法 JSON"):
+            decode_json('{"issues": [')
 
     def test_rejects_empty(self) -> None:
-        assert not is_valid_json("   ")
+        with pytest.raises(LlmError, match="空内容"):
+            decode_json("   ")
 
 
 class TestShouldRetry:

@@ -77,6 +77,7 @@ public class ReviewTaskExecutor {
     private final AiReviewRunner aiReviewRunner;
     private final FusionService fusionService;
     private final ReportBuilder reportBuilder;
+    private final com.agentreview.mapper.CodeProjectMapper projectMapper;
     private final com.agentreview.config.StorageProperties storageProperties;
     private final Executor taskExecutor;
     private final TransactionTemplate transaction;
@@ -93,7 +94,7 @@ public class ReviewTaskExecutor {
                               DetectorFactory detectorFactory,
                               AiReviewRunner aiReviewRunner,
                               FusionService fusionService,
-                              ReportBuilder reportBuilder,
+                              ReportBuilder reportBuilder, com.agentreview.mapper.CodeProjectMapper projectMapper,
                               com.agentreview.config.StorageProperties storageProperties,
                               @Qualifier(AsyncConfig.TASK_POOL) Executor taskExecutor,
                               PlatformTransactionManager transactionManager, ObjectMapper objectMapper) {
@@ -109,6 +110,7 @@ public class ReviewTaskExecutor {
         this.aiReviewRunner = aiReviewRunner;
         this.fusionService = fusionService;
         this.reportBuilder = reportBuilder;
+        this.projectMapper = projectMapper;
         this.storageProperties = storageProperties;
         this.taskExecutor = taskExecutor;
         this.transaction = new TransactionTemplate(transactionManager);
@@ -146,16 +148,21 @@ public class ReviewTaskExecutor {
         }
         boolean aggregating = false;
         try {
-            List<CodeContext> contexts = loadContexts(task);
-            if (contexts.isEmpty()) {
-                fail(task, "NO_JAVA_FILE", "提交中无可评审的 Java 文件", startedAt);
+            CodeSubmission submission = submissionMapper.selectById(task.getSubmissionId());
+            List<SubmittedFile> files = fileMapper.selectList(new LambdaQueryWrapper<SubmittedFile>()
+                    .eq(SubmittedFile::getSubmissionId, task.getSubmissionId())
+                    .orderByAsc(SubmittedFile::getFilePath));
+            List<CodeContext> contexts = loadContexts(task, submission, files);
+            int targetCount = (int) contexts.stream().filter(CodeContext::target).count();
+            if (targetCount == 0) {
+                fail(task, "NO_REVIEWABLE_FILE", "提交范围内没有可读取的评审目标", startedAt);
                 return;
             }
             writeLog(taskId, "PREPROCESS", "INFO", null,
-                    "预处理完成，可分析 Java 文件 " + contexts.size() + " 个");
+                    "预处理完成，可分析源文件 " + targetCount + " 个");
 
             changeStage(task, "REVIEWING", startedAt);
-            List<RawIssue> rawIssues = runAgents(task, contexts);
+            List<RawIssue> rawIssues = runAgents(task, contexts, projectName(task));
 
             if (rawIssues.isEmpty() && allAgentsFailed(taskId)) {
                 fail(task, "ALL_AGENTS_FAILED", agentFailureMessage(taskId), startedAt);
@@ -168,8 +175,12 @@ public class ReviewTaskExecutor {
             FusionService.FusionResult fused = fusionService.fuse(rawIssues, ctxMap);
 
             String coverageNote = buildCoverageNote(taskId);
+            List<AgentExecution> reportAgents = reportExecutions(taskId);
+            boolean directReviewSucceeded = reportAgents.stream().anyMatch(agent ->
+                    !DetectorFactory.PROJECT_AGENT.equals(agent.getAgentName()) && "SUCCESS".equals(agent.getStatus()));
+            int reviewedFiles = directReviewSucceeded ? targetCount : 0;
             withCurrentRun(task, () -> {
-                persist(task, fused, coverageNote, contexts.size());
+                persist(task, fused, coverageNote, reviewedFiles, contexts, files, reportAgents);
                 updateTaskStatus(taskId, "COMPLETED", startedAt, null, null);
                 writeLog(taskId, "REPORT", "INFO", null,
                         "任务完成，融合后问题 " + fused.issues().size() + " 个，合并 "
@@ -188,25 +199,23 @@ public class ReviewTaskExecutor {
         }
     }
 
-    private List<CodeContext> loadContexts(ReviewTask task) {
-        CodeSubmission submission = submissionMapper.selectById(task.getSubmissionId());
+    private List<CodeContext> loadContexts(ReviewTask task, CodeSubmission submission, List<SubmittedFile> files) {
         if (submission == null) {
             return List.of();
         }
 
-        List<SubmittedFile> files = fileMapper.selectList(
-                new LambdaQueryWrapper<SubmittedFile>()
-                        .eq(SubmittedFile::getSubmissionId, task.getSubmissionId())
-                        .eq(SubmittedFile::getIsJava, true)
-                        .orderByAsc(SubmittedFile::getFilePath));
-
-        List<Long> scopeIds = parseScope(task.getScopeJson());
-        if (!scopeIds.isEmpty()) {
-            files = files.stream().filter(f -> scopeIds.contains(f.getId())).toList();
-        }
+        Set<Long> scopeIds = new HashSet<>(parseScope(task.getScopeJson()));
+        boolean ai = "AI".equals(task.getReviewMode());
+        boolean project = ai && task.getEnabledAgents() != null && java.util.Arrays.asList(task.getEnabledAgents().split(","))
+                .contains(DetectorFactory.PROJECT_AGENT);
+        var ruleAdapters = detectorFactory.ruleAdapters();
 
         List<CodeContext> contexts = new ArrayList<>();
         for (SubmittedFile file : files) {
+            boolean inScope = scopeIds.isEmpty() ? file.canReview()
+                    : scopeIds.contains(file.getId()) && file.selectable();
+            boolean target = inScope && (ai || ruleAdapters.containsKey(file.languageId()));
+            if (!target && !(project && file.isProjectContext())) continue;
             try {
                 String content;
                 if ("SNIPPET".equalsIgnoreCase(submission.getSubmitType())) {
@@ -215,17 +224,17 @@ public class ReviewTaskExecutor {
                     Path baseDir = storageProperties.rootPath()
                             .resolve("submissions")
                             .resolve(String.valueOf(submission.getId()));
-                    Path target = baseDir.resolve(file.getFilePath()).normalize();
-                    if (!target.startsWith(baseDir)) {
+                    Path filePath = baseDir.resolve(file.getFilePath()).normalize();
+                    if (!filePath.startsWith(baseDir)) {
                         continue;
                     }
-                    content = FileHashUtil.readText(target);
+                    content = FileHashUtil.readText(filePath);
                 }
                 if (content == null) {
                     continue;
                 }
                 contexts.add(new CodeContext(file.getId(), file.getFilePath(), content,
-                        FileHashUtil.countLines(content), file.getContentHash()));
+                        FileHashUtil.countLines(content), file.getContentHash(), file.languageId(), file.kind(), target));
             } catch (IOException e) {
                 log.warn("读取文件失败 fileId={} path={}", file.getId(), file.getFilePath());
             }
@@ -233,7 +242,7 @@ public class ReviewTaskExecutor {
         return contexts;
     }
 
-    private List<RawIssue> runAgents(ReviewTask task, List<CodeContext> contexts) throws IOException {
+    private List<RawIssue> runAgents(ReviewTask task, List<CodeContext> contexts, String projectName) throws IOException {
         List<AgentExecution> executions = agentExecutionMapper.selectList(
                 new LambdaQueryWrapper<AgentExecution>()
                         .eq(AgentExecution::getTaskId, task.getId())
@@ -253,7 +262,7 @@ public class ReviewTaskExecutor {
         if ("AI".equalsIgnoreCase(task.getReviewMode())) {
             if (!active.isEmpty()) {
                 all.addAll(aiReviewRunner.run(task, contexts, active, writer,
-                        () -> !isCurrentRun(task, taskMapper.selectById(task.getId()))).issues());
+                        () -> !isCurrentRun(task, taskMapper.selectById(task.getId())), projectName, all).issues());
             }
             return all;
         }
@@ -262,8 +271,7 @@ public class ReviewTaskExecutor {
             long begin = System.currentTimeMillis();
             writer.markRunning(execution);
             try {
-                Detector detector = detectorFactory.ruleDetector(execution.getAgentName());
-                List<RawIssue> issues = detector.detect(contexts);
+                List<RawIssue> issues = detectRules(execution.getAgentName(), contexts);
                 writer.markFinished(execution, "SUCCESS", System.currentTimeMillis() - begin,
                         null, null, null, null, objectMapper.writeValueAsString(issues));
                 all.addAll(issues);
@@ -289,9 +297,28 @@ public class ReviewTaskExecutor {
         }
         // 阶段 5 及更早的规则模式没有保存检测器原始输出。
         if (execution.getRawResult() == null) {
-            return detectorFactory.ruleDetector(execution.getAgentName()).detect(contexts);
+            return detectRules(execution.getAgentName(), contexts);
         }
         return objectMapper.readValue(execution.getRawResult(), new TypeReference<List<RawIssue>>() {});
+    }
+
+    private List<RawIssue> detectRules(String agentName, List<CodeContext> contexts) throws IOException {
+        List<RawIssue> issues = new ArrayList<>();
+        for (var adapter : detectorFactory.ruleAdapters().entrySet()) {
+            var matching = contexts.stream().filter(c -> adapter.getKey().equals(c.language())).toList();
+            if (!matching.isEmpty()) issues.addAll(adapter.getValue().apply(agentName).detect(matching));
+        }
+        return issues;
+    }
+
+    private String projectName(ReviewTask task) {
+        var project = projectMapper.selectById(task.getProjectId());
+        return project == null ? "" : project.getName();
+    }
+
+    private List<AgentExecution> reportExecutions(Long taskId) {
+        return agentExecutionMapper.selectList(new LambdaQueryWrapper<AgentExecution>()
+                .eq(AgentExecution::getTaskId, taskId).orderByAsc(AgentExecution::getId));
     }
 
     private String agentFailureMessage(Long taskId) {
@@ -329,7 +356,8 @@ public class ReviewTaskExecutor {
     }
 
     private void persist(ReviewTask task, FusionService.FusionResult fused, String coverageNote,
-                         int totalFiles) {
+                         int totalFiles, List<CodeContext> contexts, List<SubmittedFile> files,
+                         List<AgentExecution> executions) {
         Map<List<Object>, ReviewIssue> previous = new HashMap<>();
         if (task.getRunVersion() > 0) {
             for (ReviewIssue issue : issueMapper.selectList(new LambdaQueryWrapper<ReviewIssue>()
@@ -394,7 +422,8 @@ public class ReviewTaskExecutor {
         }
 
         ReportBuilder.ReportContent content = reportBuilder.build(fused.issues(),
-                task.getReviewMode(), totalFiles, coverageNote);
+                task.getReviewMode(), totalFiles, coverageNote, projectName(task), contexts, files,
+                executions);
 
         ReviewReport report = new ReviewReport();
         report.setTaskId(task.getId());

@@ -8,7 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Braces, Check, FileArchive, FileCode2, FolderCode, Upload } from '@lucide/vue'
 import { api } from '../api'
-import { agents, number } from '../labels'
+import { agents, fileKinds, ignoreReasons, languageLabel, number } from '../labels'
 import { useResource } from '../useResource'
 import StateBlock from '../components/StateBlock.vue'
 
@@ -21,7 +21,8 @@ const code = ref('')
 const uploads = ref([])
 const submission = ref(null)
 const mode = ref('')
-const selectedAgents = ref(Object.keys(agents))
+const specialists = Object.entries(agents).filter(([name]) => name !== 'ProjectAnalysisAgent')
+const selectedAgents = ref(specialists.map(([name]) => name))
 const scope = ref('ALL')
 const selectedFiles = ref([])
 const busy = ref('')
@@ -41,19 +42,55 @@ const { data, pending, error, refresh } = useResource(async () => {
   if (!projectId.value && projects.length === 1) projectId.value = String(projects[0].id)
   return { projects, config }
 })
-const scopeOptions = [{ value: 'ALL', label: '全部 Java 文件' }, { value: 'FILES', label: '指定文件' }]
+const scopeOptions = [{ value: 'ALL', label: '全部可评审文件' }, { value: 'FILES', label: '指定文件' }]
 const modeOptions = computed(() => [
   { value: 'RULE', label: '规则评审 · PMD / Checkstyle' },
   { value: 'AI', label: `AI 评审 · ${data.value?.config.model}`, disabled: !data.value?.config.aiModeAvailable },
 ])
 const types = [
   { key: 'snippet', label: '代码片段', icon: Braces },
-  { key: 'files', label: 'Java 文件', icon: FileCode2 },
-  { key: 'zip', label: 'ZIP 归档', icon: FileArchive },
+  { key: 'files', label: '代码文件', icon: FileCode2 },
+  { key: 'zip', label: 'ZIP 项目', icon: FileArchive },
 ]
-const javaFiles = computed(() => submission.value?.fileTree.filter(file => file.isJava) || [])
+const manifest = computed(() => submission.value?.fileTree || [])
+const reviewable = file => file.reviewable ?? file.isJava
+const ruleTarget = file => file.language ? file.language === 'java' : file.isJava
+const selectable = file => reviewable(file) ||
+  (scope.value === 'FILES' && file.ignoreReason === 'GITIGNORE' && ['SOURCE', 'TEST'].includes(file.fileKind))
+const scopeFiles = computed(() => manifest.value.filter(file =>
+  selectable(file) && (mode.value !== 'RULE' || ruleTarget(file))))
+const coveredFiles = computed(() => scope.value === 'ALL' ? scopeFiles.value.length
+  : scopeFiles.value.filter(file => selectedFiles.value.includes(file.fileId)).length)
+const directories = computed(() => [...new Set(scopeFiles.value.flatMap(file => {
+  const parts = file.path.split('/')
+  return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'))
+}))].sort())
+const languageCounts = computed(() => {
+  const counts = new Map()
+  for (const file of manifest.value.filter(reviewable)) {
+    const label = languageLabel(file)
+    counts.set(label, (counts.get(label) || 0) + 1)
+  }
+  return [...counts].map(([label, count]) => label + ' ' + count).join(' · ')
+})
+const contextualCount = computed(() => manifest.value.filter(file =>
+  ['CONFIG', 'BUILD_MANIFEST', 'DOCUMENTATION'].includes(file.fileKind) && !file.ignoreReason).length)
+const configCount = computed(() => manifest.value.filter(file =>
+  ['CONFIG', 'BUILD_MANIFEST'].includes(file.fileKind) && !file.ignoreReason).length)
+function selectDirectory(path, checked) {
+  const ids = scopeFiles.value.filter(file => file.path.startsWith(path + '/')).map(file => file.fileId)
+  selectedFiles.value = checked ? [...new Set([...selectedFiles.value, ...ids])]
+    : selectedFiles.value.filter(id => !ids.includes(id))
+}
+function directorySelected(path) {
+  return scopeFiles.value.filter(file => file.path.startsWith(path + '/'))
+    .every(file => selectedFiles.value.includes(file.fileId))
+}
 const canUpload = computed(() => projectId.value && (type.value === 'snippet' ? fileName.value.trim() && code.value.trim() : uploads.value.length))
 watch(type, () => { uploads.value = [] })
+watch(mode, () => {
+  selectedFiles.value = selectedFiles.value.filter(id => scopeFiles.value.some(file => file.fileId === id))
+})
 watch([projectId, type, fileName, code, uploads], () => {
   submission.value = null
   selectedFiles.value = []
@@ -67,7 +104,8 @@ async function upload() {
   }
   const form = new FormData()
   form.append('projectId', projectId.value)
-  uploads.value.forEach(file => form.append(type.value === 'zip' ? 'file' : 'files', file))
+  uploads.value.forEach(file => form.append(type.value === 'zip' ? 'file' : 'files',
+    file, file.webkitRelativePath || file.name))
   return api('POST', `/submissions/${type.value}`, form)
 }
 
@@ -78,10 +116,11 @@ async function run(start) {
   try {
     if (!submission.value) submission.value = await upload()
     if (start) {
+      if (!coveredFiles.value) throw new Error('当前模式和范围内没有可评审文件。')
       const task = await api('POST', '/review-tasks', {
         projectId: Number(projectId.value), submissionId: submission.value.submissionId, reviewMode: mode.value,
         enabledAgents: selectedAgents.value, scopeType: type.value === 'snippet' ? 'SNIPPET' : scope.value,
-        scopeFileIds: selectedFiles.value,
+        scopeFileIds: scope.value === 'FILES' ? selectedFiles.value : [],
       })
       await router.push(`/tasks/${task.taskId}`)
     }
@@ -92,7 +131,7 @@ async function run(start) {
 
 <template>
   <div class="page-flow">
-    <header class="page-heading"><div><h1>发起评审</h1><p>提交 Java 源码，选择评审模式和需要检查的维度。</p></div></header>
+    <header class="page-heading"><div><h1>发起评审</h1><p>提交多语言源码或 ZIP 项目，选择评审范围和维度。</p></div></header>
     <StateBlock :error="error" :busy="pending && !data" :refreshing="pending && !!data" :empty="data?.projects.length === 0" message="先创建一个项目来存放评审记录" @retry="refresh">
       <template #empty><RouterLink class="button button-primary" to="/projects">前往项目管理</RouterLink></template>
       <form v-if="data" class="review-grid" @submit.prevent="run(true)">
@@ -106,16 +145,33 @@ async function run(start) {
             <Transition name="surface-reveal" mode="out-in">
             <div v-if="type === 'snippet'" key="snippet" class="stack-form">
               <label>文件名<input v-model="fileName" required maxlength="255" placeholder="Example.java"></label>
-              <label>Java 源码<textarea v-model="code" class="code-input" required rows="13" maxlength="262144" spellcheck="false" placeholder="粘贴 Java 源码"></textarea></label>
+              <label>源代码<textarea v-model="code" class="code-input" required rows="13" maxlength="262144" spellcheck="false" placeholder="粘贴 源代码"></textarea></label>
             </div>
             <ReviewFileDrop v-else :key="type" v-model="uploads" :archive="type === 'zip'" :disabled="!!busy" />
             </Transition>
             <div v-if="uploads.length > 1" class="selection-info">{{ uploads.map(file => file.name).join('、') }}</div>
-            <div v-if="submission" class="inline-note"><Check :size="16" /> 已接收 {{ number(submission.javaFileCount) }} 个 Java 文件</div>
+            <div v-if="submission">
+              <p class="inline-note"><Check :size="16" /> {{ number(submission.fileCount) }} 个文件 · {{ number(submission.reviewableFileCount ?? submission.javaFileCount) }} 个可评审 · {{ configCount }} 个配置或构建文件 · {{ manifest.filter(file => !reviewable(file)).length - contextualCount }} 个排除</p>
+              <p v-if="languageCounts" class="muted">{{ languageCounts }}</p>
+              <details v-if="manifest.length">
+                <summary>查看文件清单</summary>
+                <ul class="file-choices" style="list-style: none">
+                  <li v-for="file in manifest" :key="file.fileId"><code>{{ file.path }}</code>
+                    <span class="table-sub">{{ languageLabel(file) }} · {{ fileKinds[file.fileKind] || '源代码' }}
+                      {{ file.ignoreReason ? ' · ' + (ignoreReasons[file.ignoreReason] || file.ignoreReason) : mode === 'RULE' && reviewable(file) && !ruleTarget(file) ? ' · 未配置规则' : '' }}</span>
+                  </li>
+                </ul>
+              </details>
+            </div>
             <button v-if="type !== 'snippet' && !submission" type="button" class="button button-outline align-start" :disabled="!canUpload || !!busy" @click="run(false)"><LoadingLabel :busy="busy === 'upload'" pending-text="正在上传文件…"><Upload :size="16" /> 上传并查看文件</LoadingLabel></button>
-            <template v-if="type !== 'snippet' && javaFiles.length">
+            <template v-if="type !== 'snippet' && manifest.some(file => reviewable(file) || file.ignoreReason === 'GITIGNORE')">
               <GlassSelect v-model="scope" label="评审范围" show-label :options="scopeOptions" />
-              <Transition name="surface-reveal"><div v-if="scope === 'FILES'" class="file-choices"><label v-for="file in javaFiles" :key="file.fileId" class="check-line"><input v-model="selectedFiles" type="checkbox" :value="file.fileId"><span>{{ file.path }}</span></label></div></Transition>
+              <Transition name="surface-reveal">
+                <div v-if="scope === 'FILES'" class="file-choices">
+                  <label v-for="path in directories" :key="path" class="check-line"><input type="checkbox" :checked="directorySelected(path)" @change="selectDirectory(path, $event.target.checked)"><span>{{ path }}/ 下的文件</span></label>
+                  <label v-for="file in scopeFiles" :key="file.fileId" class="check-line"><input v-model="selectedFiles" type="checkbox" :value="file.fileId"><span>{{ file.path }} · {{ languageLabel(file) }}{{ file.ignoreReason === 'GITIGNORE' ? ' · 显式纳入' : '' }}</span></label>
+                </div>
+              </Transition>
             </template>
           </div>
         </fieldset>
@@ -124,11 +180,14 @@ async function run(start) {
           <div class="panel-heading"><div><h2>评审配置</h2><p>配置只应用于本次评审。</p></div></div>
           <div class="stack-form">
             <GlassSelect v-model="mode" label="评审模式" show-label required :options="modeOptions" />
-            <p v-if="mode === 'AI'" class="inline-note">AI 模式会将本次选定的 Java 源码发送至 {{ data.config.provider }} 服务。</p>
-            <p v-else-if="!data.config.aiModeAvailable" class="muted">{{ data.config.aiModeUnavailableReason || '当前仅支持规则评审。' }}</p>
-            <div class="agent-options" aria-label="评审维度"><strong>评审维度</strong><label v-for="(label, name) in agents" :key="name" class="check-line"><input v-model="selectedAgents" type="checkbox" :value="name"><span>{{ label }}</span></label></div>
+            <p v-if="mode === 'AI'" class="inline-note">AI 模式会将本次选定的源代码发送至 {{ data.config.provider }} 服务。</p>
+            <p v-if="mode === 'AI' && type === 'zip'" class="muted">ZIP 评审会在文件评审后抽样分析跨文件关系，配置、依赖清单和文档可能作为上下文。</p>
+            <p v-if="mode === 'RULE'" class="muted">PMD / Checkstyle 只覆盖 Java。其他语言请选择 AI 评审。</p>
+            <p v-if="submission" :class="coveredFiles ? 'muted' : 'warning-text'">本次范围覆盖 {{ coveredFiles }} 个源文件。</p>
+            <p v-if="!data.config.aiModeAvailable" class="muted">{{ data.config.aiModeUnavailableReason || '当前仅支持规则评审。' }}</p>
+            <div class="agent-options" aria-label="评审维度"><strong>评审维度</strong><label v-for="[name, label] in specialists" :key="name" class="check-line"><input v-model="selectedAgents" type="checkbox" :value="name"><span>{{ label }}</span></label></div>
             <p v-if="actionError" class="error-text" role="alert">{{ actionError }}</p>
-            <ReviewStartButton :busy="busy === 'start'" :disabled="!!busy || !canUpload || !mode || !selectedAgents.length || (scope === 'FILES' && !selectedFiles.length)" />
+            <ReviewStartButton :busy="busy === 'start'" :disabled="!!busy || !canUpload || !mode || !selectedAgents.length || (submission && !coveredFiles) || (scope === 'FILES' && !selectedFiles.length)" />
           </div>
         </fieldset>
       </form>

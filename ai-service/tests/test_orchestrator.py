@@ -1,7 +1,10 @@
 """编排器测试。使用 Mock 模型，不调用网络。"""
 
 import json
-from threading import Event, Thread
+from threading import Barrier, Event, Thread
+
+from langsmith import get_tracing_context
+from pydantic import SecretStr
 
 from app.config import Settings
 from app.llm import MockLlmClient
@@ -30,14 +33,32 @@ def test_task_routes_to_its_selected_model(monkeypatch):
 
 def test_multiple_files_produce_one_json_document():
     store = TaskStore()
-    model = MockLlmClient({"issues": [{"title": "sample"}]})
+    issue = {"file_path": "A.java", "start_line": 1, "title": "sample", "description": "sample details"}
+    model = MockLlmClient({"issues": [issue]})
     orchestrator = Orchestrator(make_settings(), model, store)
     request = make_request()
     request.files.append(FileInput(file_id=2, file_path="B.java", content="class B {}", line_count=1))
     request.agents = ["BugAgent"]
     orchestrator.run(request)
     result = store.get(request.task_id).agents[0]
-    assert json.loads(result.raw_result)["issues"] == [{"title": "sample"}, {"title": "sample"}]
+    assert json.loads(result.raw_result) == {"issues": [issue], "rejected_issue_count": 1}
+
+
+def test_mixed_output_keeps_valid_issues_and_reports_discard_count():
+    store = TaskStore()
+    valid = {"file_path": "A.java", "start_line": 1, "title": "sample", "description": "sample details"}
+    Orchestrator(make_settings(), MockLlmClient({"issues": [{}, valid]}), store).run(make_request())
+    result = store.get(1).agents[0]
+    assert result.status == "SUCCESS"
+    assert json.loads(result.raw_result) == {"issues": [valid], "rejected_issue_count": 1}
+
+
+def test_all_invalid_results_fail_even_with_valid_empty_batches():
+    store = TaskStore()
+    Orchestrator(make_settings(), MockLlmClient({"issues": [{}]}), store).run(make_request())
+    result = store.get(1)
+    assert result.stage == "FAILED"
+    assert all(agent.error_code == "INVALID_SCHEMA" for agent in result.agents)
 
 
 def test_cancel_stops_later_chunks_and_prevents_result_from_reappearing():
@@ -67,6 +88,71 @@ def test_cancel_stops_later_chunks_and_prevents_result_from_reappearing():
         worker.join(5)
     assert not worker.is_alive()
     assert len(calls) == 1
+    assert store.get(request.task_id) is None
+
+
+def test_graph_runs_selected_agents_concurrently_and_publishes_progress(monkeypatch):
+    parallel = Barrier(2, timeout=5)
+    release_bug = Event()
+    security_finished = Event()
+
+    class ObservedStore(TaskStore):
+        def update_agent(self, task_id, result):
+            super().update_agent(task_id, result)
+            if result.agent_name == "SecurityAgent" and result.status == "SUCCESS":
+                security_finished.set()
+
+    class Model:
+        def chat(self, system_prompt, user_prompt):
+            assert get_tracing_context()["enabled"] is False
+            assert "private-fixture-key" not in system_prompt + user_prompt
+            assert "PerformanceAgent" not in system_prompt and "QualityAgent" not in system_prompt
+            parallel.wait()
+            if "BugAgent" in system_prompt:
+                assert release_bug.wait(5)
+            return '{"issues":[]}', None, None
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("app.orchestrator.configured_client", lambda *args: Model())
+    store = ObservedStore()
+    orchestrator = Orchestrator(make_settings(), MockLlmClient(), store)
+    request = make_request()
+    request.agents = ["SecurityAgent", "BugAgent"]
+    request.review_model = "GLM:fixture"
+    request._api_key = SecretStr("private-fixture-key")
+    worker = Thread(target=orchestrator.run, args=(request,))
+    worker.start()
+    try:
+        assert security_finished.wait(5)
+        status = store.get(request.task_id)
+        assert status.stage == "RUNNING"
+        assert [(row.agent_name, row.status) for row in status.agents] == [
+            ("BugAgent", "RUNNING"), ("SecurityAgent", "SUCCESS"),
+        ]
+    finally:
+        release_bug.set()
+        worker.join(5)
+    assert not worker.is_alive()
+    status = store.get(request.task_id)
+    assert status.stage == "DONE"
+    assert [row.agent_name for row in status.agents] == ["BugAgent", "SecurityAgent"]
+    assert all(row.prompt_tokens is None and row.completion_tokens is None for row in status.agents)
+    assert request._api_key.get_secret_value() not in status.model_dump_json()
+
+
+def test_cancelled_prepared_graph_does_not_start_again():
+    class UnusedModel:
+        def chat(self, *_):
+            raise AssertionError("Cancelled tasks must not call the model")
+
+    store = TaskStore()
+    orchestrator = Orchestrator(make_settings(), UnusedModel(), store)
+    request = make_request()
+    orchestrator.prepare(request)
+    store.remove(request.task_id)
+    orchestrator.run(request, prepared=True)
     assert store.get(request.task_id) is None
 
 
@@ -109,7 +195,7 @@ def test_numbered_code_should_respect_range():
 
 
 def test_split_ranges_should_return_single_range_for_small_file():
-    assert split_ranges(10, 60000, "x" * 100) == [(1, 10)]
+    assert split_ranges(10, 60000, "\n".join(["x" * 10] * 10)) == [(1, 10)]
 
 
 def test_split_ranges_should_split_large_content():

@@ -79,7 +79,7 @@ test('浏览器完成注册、项目、规则评审、证据反馈和报告导�
   await page.getByRole('row').filter({ hasText: 'Java 评审样例' }).click()
   await page.getByRole('link', { name: '评审此项目' }).click()
   await page.getByLabel('文件名').fill('RuleSample.java')
-  await page.getByLabel('Java 源码').fill(code)
+  await page.getByLabel('源代码').fill(code)
   await selectOption(page, '评审模式', '规则评审 · PMD / Checkstyle')
   await page.getByRole('button', { name: '开始评审' }).click()
   await expect(page.getByText('已完成', { exact: true })).toBeVisible({ timeout: 20_000 })
@@ -186,20 +186,54 @@ test('项目列表先滚动自身，触边后滚轮继续滚动页面', async ({
   expect((await getScroll()).list).toBe(0)
 })
 
-test('ZIP 归档上传并展示项目内的 Java 文件', async ({ page, request }) => {
+test('ZIP 项目展示语言、排除原因和跨文件评审', async ({ page, request }) => {
   const token = await createSession(page, request)
   const projectId = await createProject(request, token, 'ZIP 检查项目')
-  // 仅包含 src/ZipSample.java 的原创建模样例。
-  const fixture = 'UEsDBBQAAAAIABKbjV0Xo8mEPgAAADoAAAASAAAAc3JjL1ppcFNhbXBsZS5qYXZhKihNyslMVkjOSSwuVojKLAhOzC3ISVWoViiASGTmlSgUZ1alamgqVCsUpZaUFuUpGFor1CrUAgAAAP//AwBQSwECFAAUAAAACAASm41dF6PJhD4AAAA6AAAAEgAAAAAAAAAAAAAAAAAAAAAAc3JjL1ppcFNhbXBsZS5qYXZhUEsFBgAAAAABAAEAQAAAAG4AAAAAAA=='
+  // 原创混合语言项目，含两个相关的 TypeScript 文件和一个忽略文件。
+  const fixture = 'UEsDBBQAAAAIAAAAIQCycJVPNgAAADoAAAASAAAAc3JjL1ppcFNhbXBsZS5qYXZhKyhNyslMVkjOSSwuVojKLAhOzC3ISVWoViiASGTmlSgUZ1alamgCxYpSS0qL8hQMrBVqFWoBUEsDBBQAAAAIAAAAIQBu34QvLAAAACwAAAAKAAAAd2ViL2FwaS50c8vMLcgvKlGoVsjJT0xRqFVIK8rPVVDX0y9OLSrLTE5Vt+YCSWiYGGlacwEAUEsDBBQAAAAIAAAAIQBu1fK4MgAAADAAAAAOAAAAd2ViL3NlcnZpY2UudHNLrSjILypRSCvNSy7JzM9TyMlPTNHITLFSKC4pysxL11SoVihKLSktylPITLFWqOUCAFBLAwQUAAAACAAAACEALluZoRcAAAAVAAAADwAAAGJhY2tlbmQvbWFpbi5weUtJTVPIyM9N1dC0UihKLSktylMw5AIAUEsDBBQAAAAIAAAAIQBPy5eBHgAAABwAAAAMAAAAcGFja2FnZS5qc29uq1ZKSS1IzUtJzUvOTC1WsqpWKitNVbJSMlaqrQUAUEsDBBQAAAAIAAAAIQA+X5V6CwAAAAkAAAAKAAAALmdpdGlnbm9yZcvJT07M0Suo5AIAUEsDBBQAAAAIAAAAIQBCD98SEQAAAA8AAAAIAAAAbG9jYWwucHkrKMrMK9FQyslPTsxR0uQCAFBLAQIUABQAAAAIAAAAIQCycJVPNgAAADoAAAASAAAAAAAAAAAAAACAAQAAAABzcmMvWmlwU2FtcGxlLmphdmFQSwECFAAUAAAACAAAACEAbt+ELywAAAAsAAAACgAAAAAAAAAAAAAAgAFmAAAAd2ViL2FwaS50c1BLAQIUABQAAAAIAAAAIQBu1fK4MgAAADAAAAAOAAAAAAAAAAAAAACAAboAAAB3ZWIvc2VydmljZS50c1BLAQIUABQAAAAIAAAAIQAuW5mhFwAAABUAAAAPAAAAAAAAAAAAAACAARgBAABiYWNrZW5kL21haW4ucHlQSwECFAAUAAAACAAAACEAT8uXgR4AAAAcAAAADAAAAAAAAAAAAAAAgAFcAQAAcGFja2FnZS5qc29uUEsBAhQAFAAAAAgAAAAhAD5flXoLAAAACQAAAAoAAAAAAAAAAAAAAIABpAEAAC5naXRpZ25vcmVQSwECFAAUAAAACAAAACEAQg/fEhEAAAAPAAAACAAAAAAAAAAAAAAAgAHXAQAAbG9jYWwucHlQSwUGAAAAAAcABwCZAQAADgIAAAAA'
   await page.goto(`/review?projectId=${projectId}`)
-  await page.getByText('ZIP 归档', { exact: true }).click()
+  await page.getByText('ZIP 项目', { exact: true }).click()
   await page.locator('input[type=file]').setInputFiles({
-    name: 'java-sample.zip', mimeType: 'application/zip', buffer: Buffer.from(fixture, 'base64'),
+    name: 'mixed-sample.zip', mimeType: 'application/zip', buffer: Buffer.from(fixture, 'base64'),
   })
   await page.getByRole('button', { name: '上传并查看文件' }).click()
-  await expect(page.getByText('已接收 1 个 Java 文件')).toBeVisible()
+  await expect(page.getByText(/7 个文件 · 4 个可评审/)).toBeVisible()
+  await page.getByText('查看文件清单').click()
+  await expect(page.getByText(/命中 .gitignore/)).toBeVisible()
+  await expect(page.getByText('Java 1 · TypeScript 2 · Python 1', { exact: false })
+    .or(page.getByText('Python 1 · Java 1 · TypeScript 2', { exact: false }))).toBeVisible()
+  if (process.env.AGENTREVIEW_REVIEW_SCREENSHOT) {
+    await page.locator('.review-grid').screenshot({
+      path: process.env.AGENTREVIEW_REVIEW_SCREENSHOT,
+      style: '.topbar { visibility: hidden !important }',
+    })
+  }
   await selectOption(page, '评审范围', '指定文件')
   await expect(page.getByLabel('src/ZipSample.java')).toBeVisible()
+  if (process.env.AGENTREVIEW_TEST_AI === '1') {
+    const config = await request.get('/api/admin/review-mode', { headers: { Authorization: `Bearer ${token}` } })
+    const mode = (await config.json()).data
+    expect(mode?.aiModeAvailable).toBeTruthy()
+    await selectOption(page, '评审模式', `AI 评审 · ${mode.model}`)
+    await page.getByLabel('web/ 下的文件').check()
+    await expect(page.getByLabel('web/api.ts')).toBeChecked()
+    await expect(page.getByLabel('web/service.ts')).toBeChecked()
+    await page.getByRole('button', { name: '开始评审' }).click()
+    await expect(page.getByText('已完成', { exact: true })).toBeVisible({ timeout: 35_000 })
+    await expect(page.locator('tbody').getByText('成功', { exact: true })).toHaveCount(5)
+    if (process.env.AGENTREVIEW_EXPECT_FIXTURE_ISSUE === '1') {
+      await page.getByRole('link', { name: '查看问题' }).click()
+      await expect(page.getByText('Fixture finding', { exact: true })).toBeVisible()
+      await expect(page.getByText('项目级 · 跨文件', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Fixture finding', exact: true }).click()
+      await expect(page.getByText(/web\/service.ts:1/)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.getByRole('main').getByRole('link', { name: '查看报告' }).click()
+    } else {
+      await page.getByRole('link', { name: '查看报告' }).click()
+    }
+    await expect(page.getByRole('heading', { name: '评审结论' })).toBeVisible()
+  }
 })
 
 test('多文件上传和指定文件评审，移动端可导航并保存资料', async ({ page, request }) => {
@@ -207,14 +241,17 @@ test('多文件上传和指定文件评审，移动端可导航并保存资料',
   const projectId = await createProject(request, token, '范围联调项目')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/review?projectId=${projectId}`)
-  await page.getByText('Java 文件', { exact: true }).click()
+  await page.getByText('代码文件', { exact: true }).click()
   await page.locator('input[type=file]').setInputFiles([
     { name: 'RuleSample.java', mimeType: 'text/plain', buffer: Buffer.from(code) },
-    { name: 'Other.java', mimeType: 'text/plain', buffer: Buffer.from('public class Other {}') },
+    { name: 'other.py', mimeType: 'text/plain', buffer: Buffer.from('def run(): return 1') },
   ])
   await page.getByRole('button', { name: '上传并查看文件' }).click()
-  await expect(page.getByText('已接收 2 个 Java 文件')).toBeVisible()
+  await expect(page.getByText(/2 个文件 · 2 个可评审/)).toBeVisible()
   await selectOption(page, '评审范围', '指定文件')
+  await page.getByText('查看文件清单').click()
+  await expect(page.getByText('未配置规则', { exact: false })).toBeVisible()
+  await expect(page.getByLabel('other.py')).toHaveCount(0)
   await page.getByLabel('RuleSample.java').check()
   await selectOption(page, '评审模式', '规则评审 · PMD / Checkstyle')
   await page.getByRole('button', { name: '开始评审' }).click()
@@ -254,9 +291,9 @@ test('AI 评审任务可在页面取消并重试', async ({ page, request }) => 
   test.skip(!mode?.aiModeAvailable || process.env.AGENTREVIEW_TEST_AI !== '1', '需启动 AI 服务并显式启用真实 GLM 测试')
   const projectId = await createProject(request, token, 'AI 任务恢复')
   await page.goto(`/review?projectId=${projectId}`)
-  await page.getByLabel('Java 源码').fill(code)
+  await page.getByLabel('源代码').fill(code)
   await selectOption(page, '评审模式', `AI 评审 · ${mode.model}`)
-  await expect(page.getByText('AI 模式会将本次选定的 Java 源码发送至 GLM 服务。')).toBeVisible()
+  await expect(page.getByText('AI 模式会将本次选定的源代码发送至 GLM 服务。')).toBeVisible()
   await page.getByRole('button', { name: '开始评审' }).click()
   await page.getByRole('button', { name: '取消评审' }).click()
   await page.getByRole('dialog', { name: '取消评审' }).getByRole('button', { name: '取消评审' }).click()

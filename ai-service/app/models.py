@@ -2,10 +2,13 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr, PrivateAttr
+from pydantic import BaseModel, Field, SecretStr, PrivateAttr, field_validator
 
-Severity = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
-Category = Literal["BUG", "SECURITY", "PERFORMANCE", "QUALITY"]
+
+class RelatedLocation(BaseModel):
+    file_path: str = Field(min_length=1)
+    start_line: int = Field(ge=1)
+    evidence: str = Field(min_length=1, max_length=400)
 
 
 class IssueModel(BaseModel):
@@ -14,13 +17,28 @@ class IssueModel(BaseModel):
     file_path: str = Field(min_length=1)
     start_line: int = Field(ge=1)
     end_line: int | None = Field(default=None, ge=1)
-    category: str
-    severity: str
+    category: str | None = None
+    severity: str | None = None
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(min_length=1)
     evidence: str | None = None
     suggestion: str | None = None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    related: list[RelatedLocation] | None = Field(default=None, max_length=5)
+
+    @field_validator("category", "severity")
+    @classmethod
+    def check_supported_enum(cls, value, info):
+        # Accept the aliases recognized by Java IssueNormalizer.
+        allowed = {
+            "category": {"bug", "defect", "logic", "correctness", "security", "vulnerability", "sec",
+                         "performance", "perf", "efficiency", "quality", "maintainability", "style", "code-smell"},
+            "severity": {"critical", "blocker", "fatal", "high", "major", "error", "medium", "moderate",
+                         "warning", "warn", "low", "minor", "info", "information", "hint", "note"},
+        }
+        if value is not None and value.strip() and value.strip().lower() not in allowed[info.field_name]:
+            raise ValueError("unsupported issue enum")
+        return value
 
 
 class FileInput(BaseModel):
@@ -30,6 +48,15 @@ class FileInput(BaseModel):
     file_path: str
     content: str
     line_count: int = Field(ge=0)
+    language: str = "java"
+    file_kind: str = "SOURCE"
+    target: bool = True
+
+
+class PreviousFinding(BaseModel):
+    file_path: str
+    start_line: int | None = None
+    title: str | None = None
 
 
 class ReviewRequest(BaseModel):
@@ -39,6 +66,9 @@ class ReviewRequest(BaseModel):
     files: list[FileInput]
     agents: list[str]
     review_model: str | None = Field(default=None, max_length=140)
+    project_name: str | None = None
+    previous_findings: list[PreviousFinding] = Field(default_factory=list)
+    _project: object | None = PrivateAttr(default=None)
     _api_key: SecretStr | None = PrivateAttr(default=None)
 
 

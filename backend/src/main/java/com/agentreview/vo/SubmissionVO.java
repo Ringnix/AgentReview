@@ -9,5 +9,5 @@ import java.util.List;
 public record SubmissionVO(Long submissionId, Long projectId, String submitType, String status,
                            Integer fileCount, Integer javaFileCount, Long totalSize,
                            String errorMessage, LocalDateTime createdAt,
-                           List<FileTreeNodeVO> fileTree) {
+                           List<FileTreeNodeVO> fileTree, long reviewableFileCount) {
 }

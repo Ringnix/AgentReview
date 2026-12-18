@@ -12,6 +12,8 @@ import com.agentreview.mapper.CodeSubmissionMapper;
 import com.agentreview.mapper.SubmittedFileMapper;
 import com.agentreview.util.FileHashUtil;
 import com.agentreview.util.ZipSafeExtractor;
+import com.agentreview.util.ProjectIgnore;
+import com.agentreview.detector.LanguageRegistry;
 import com.agentreview.vo.FileContentVO;
 import com.agentreview.vo.FileTreeNodeVO;
 import com.agentreview.vo.SubmissionVO;
@@ -20,7 +22,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +40,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class SubmissionService {
 
     private static final Logger log = LoggerFactory.getLogger(SubmissionService.class);
-    private static final String JAVA_SUFFIX = ".java";
 
     private final CodeSubmissionMapper submissionMapper;
     private final SubmittedFileMapper fileMapper;
@@ -69,14 +69,14 @@ public class SubmissionService {
 
         CodeSubmission submission = newSubmission(projectId, "ZIP");
         Path baseDir = submissionDir(submission.getId());
-        Path zipPath = baseDir.resolve("upload.zip");
+        Path zipPath = null;
 
         try {
             Files.createDirectories(baseDir);
+            zipPath = Files.createTempFile(baseDir.getParent(), "upload-", ".zip");
             file.transferTo(zipPath.toFile());
 
             ZipSafeExtractor.ExtractResult extracted = zipSafeExtractor.extract(zipPath, baseDir);
-            Files.deleteIfExists(zipPath);
 
             List<SubmittedFile> saved = persistFiles(submission.getId(), baseDir, extracted);
             return finalizeSubmission(submission, saved, extracted.totalBytes());
@@ -89,6 +89,8 @@ public class SubmissionService {
             markFailed(submission.getId(), "文件处理失败");
             cleanupQuietly(baseDir);
             throw new BizException(ErrorCode.INTERNAL_ERROR, "文件处理失败");
+        } finally {
+            if (zipPath != null) cleanupQuietly(zipPath);
         }
     }
 
@@ -105,7 +107,7 @@ public class SubmissionService {
 
         long totalSize = 0L;
         for (MultipartFile f : files) {
-            validateJavaFile(f);
+            validateFile(f);
             totalSize += f.getSize();
         }
         checkTotalSize(totalSize);
@@ -117,14 +119,14 @@ public class SubmissionService {
         try {
             Files.createDirectories(baseDir);
             for (MultipartFile f : files) {
-                String safeName = Paths.get(f.getOriginalFilename() == null ? "Unnamed.java"
-                        : f.getOriginalFilename()).getFileName().toString();
-                Path target = baseDir.resolve(safeName).normalize();
-                if (!target.startsWith(baseDir)) {
-                    throw new BizException(ErrorCode.ZIP_UNSAFE, "文件名非法");
+                String safeName = ZipSafeExtractor.safeRelativePath(f.getOriginalFilename());
+                Path target = baseDir.resolve(safeName);
+                if (Files.exists(target)) {
+                    throw new BizException(ErrorCode.PARAM_INVALID, "提交中存在重复文件路径");
                 }
+                Files.createDirectories(target.getParent());
                 f.transferTo(target.toFile());
-                saved.add(buildFileRow(submission.getId(), baseDir, target));
+                saved.add(buildFileRow(submission.getId(), baseDir, target, false));
             }
             return finalizeSubmission(submission, saved, totalSize);
         } catch (BizException e) {
@@ -142,8 +144,10 @@ public class SubmissionService {
     @Transactional(rollbackFor = Exception.class)
     public SubmissionVO submitSnippet(Long userId, SnippetSubmitRequest request) {
         projectService.requireOwned(userId, request.projectId());
-        if (!request.fileName().endsWith(JAVA_SUFFIX)) {
-            throw new BizException(ErrorCode.UPLOAD_TYPE_UNSUPPORTED, "代码片段文件名必须以 .java 结尾");
+        String path = ZipSafeExtractor.safeRelativePath(request.fileName());
+        var metadata = LanguageRegistry.classify(path, request.code(), false);
+        if (!metadata.reviewable()) {
+            throw new BizException(ErrorCode.UPLOAD_TYPE_UNSUPPORTED, "请输入受支持的源代码文件名和内容");
         }
         byte[] bytes = request.code().getBytes(StandardCharsets.UTF_8);
         if (bytes.length > uploadProperties.maxFileSizeBytes()) {
@@ -152,21 +156,21 @@ public class SubmissionService {
 
         CodeSubmission submission = newSubmission(request.projectId(), "SNIPPET");
         submission.setSnippetText(request.code());
-        submission.setSnippetFilename(request.fileName());
+        submission.setSnippetFilename(path);
         submission.setStoragePath(null);
 
         SubmittedFile fileRow = new SubmittedFile();
         fileRow.setSubmissionId(submission.getId());
-        fileRow.setFilePath(request.fileName());
-        fileRow.setFileName(request.fileName());
-        fileRow.setIsJava(true);
+        fileRow.setFilePath(path);
+        fileRow.setFileName(Path.of(path).getFileName().toString());
+        applyMetadata(fileRow, metadata);
         fileRow.setLineCount(FileHashUtil.countLines(request.code()));
         fileRow.setSizeBytes((long) bytes.length);
         fileRow.setContentHash(FileHashUtil.sha256Hex(bytes));
         fileRow.setCreatedAt(LocalDateTime.now());
 
         submission.setFileCount(1);
-        submission.setJavaFileCount(1);
+        submission.setJavaFileCount(Boolean.TRUE.equals(fileRow.getIsJava()) ? 1 : 0);
         submission.setTotalSize((long) bytes.length);
         submission.setStatus("READY");
         submissionMapper.updateById(submission);
@@ -195,6 +199,9 @@ public class SubmissionService {
                     file.getSizeBytes(), true, null);
         }
 
+        if ("BINARY".equals(file.kind()) || "SENSITIVE_FILE".equals(file.getIgnoreReason())) {
+            throw new BizException(ErrorCode.FILE_NOT_FOUND, "文件不可预览");
+        }
         String content;
         try {
             if ("SNIPPET".equalsIgnoreCase(submission.getSubmitType())) {
@@ -247,55 +254,58 @@ public class SubmissionService {
     private List<SubmittedFile> persistFiles(Long submissionId, Path baseDir,
                                              ZipSafeExtractor.ExtractResult extracted) throws IOException {
         List<SubmittedFile> rows = new ArrayList<>();
+        ProjectIgnore ignore = new ProjectIgnore(baseDir, extracted);
         for (ZipSafeExtractor.ExtractedFile f : extracted.files()) {
             Path target = baseDir.resolve(f.relativePath()).normalize();
             if (!target.startsWith(baseDir)) {
                 throw new BizException(ErrorCode.ZIP_UNSAFE, "压缩包条目越出目标目录");
             }
-            rows.add(buildFileRow(submissionId, baseDir, target));
+            rows.add(buildFileRow(submissionId, baseDir, target, ignore.ignores(f.relativePath())));
         }
         return rows;
     }
 
-    private SubmittedFile buildFileRow(Long submissionId, Path baseDir, Path target) throws IOException {
+    private SubmittedFile buildFileRow(Long submissionId, Path baseDir, Path target, boolean ignored)
+            throws IOException {
         String relative = baseDir.relativize(target).toString().replace('\\', '/');
-        boolean isJava = relative.toLowerCase().endsWith(JAVA_SUFFIX);
+        String content;
+        try {
+            content = FileHashUtil.readText(target);
+        } catch (java.nio.charset.CharacterCodingException e) {
+            content = null;
+        }
 
         SubmittedFile row = new SubmittedFile();
         row.setSubmissionId(submissionId);
         row.setFilePath(relative);
         row.setFileName(target.getFileName().toString());
-        row.setIsJava(isJava);
+        applyMetadata(row, LanguageRegistry.classify(relative, content, ignored));
         row.setSizeBytes(Files.size(target));
-        row.setLineCount(0);
+        row.setLineCount(FileHashUtil.countLines(content));
         row.setContentHash(FileHashUtil.sha256Hex(target));
         row.setCreatedAt(LocalDateTime.now());
-
-        if (isJava) {
-            String content = FileHashUtil.readText(target);
-            row.setLineCount(FileHashUtil.countLines(content));
-        }
         return row;
+    }
+
+    private void applyMetadata(SubmittedFile row, LanguageRegistry.Metadata metadata) {
+        row.setIsJava("java".equals(metadata.language()));
+        row.setLanguage(metadata.language());
+        row.setFileKind(metadata.kind().name());
+        row.setReviewable(metadata.reviewable());
+        row.setDetectionConfidence(metadata.confidence());
+        row.setIgnoreReason(metadata.ignoreReason());
     }
 
     private SubmissionVO finalizeSubmission(CodeSubmission submission, List<SubmittedFile> files,
                                             long totalSize) {
-        List<SubmittedFile> javaFiles = files.stream()
-                .filter(f -> Boolean.TRUE.equals(f.getIsJava()))
-                .toList();
-
-        if (javaFiles.isEmpty()) {
-            markFailed(submission.getId(), "提交中无可评审的 Java 文件");
-            cleanupQuietly(submissionDir(submission.getId()));
-            throw new BizException(ErrorCode.NO_JAVA_FILE);
-        }
+        long javaCount = files.stream().filter(f -> f.canReview() && f.isRuleTarget()).count();
 
         for (SubmittedFile row : files) {
             fileMapper.insert(row);
         }
 
         submission.setFileCount(files.size());
-        submission.setJavaFileCount(javaFiles.size());
+        submission.setJavaFileCount((int) javaCount);
         submission.setTotalSize(totalSize);
         submission.setStatus("READY");
         submission.setErrorMessage(null);
@@ -329,14 +339,11 @@ public class SubmissionService {
         }
     }
 
-    private void validateJavaFile(MultipartFile file) {
+    private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.PARAM_INVALID, "存在空文件");
         }
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
-        if (!name.toLowerCase().endsWith(JAVA_SUFFIX)) {
-            throw new BizException(ErrorCode.UPLOAD_TYPE_UNSUPPORTED, "仅支持 .java 文件：" + name);
-        }
         if (file.getSize() > uploadProperties.maxFileSizeBytes()) {
             throw new BizException(ErrorCode.UPLOAD_TOO_LARGE,
                     "单个文件超过上限：" + name);
@@ -379,10 +386,12 @@ public class SubmissionService {
     private SubmissionVO toVO(CodeSubmission s, List<SubmittedFile> files) {
         List<FileTreeNodeVO> tree = files.stream()
                 .map(f -> new FileTreeNodeVO(f.getId(), f.getFilePath(), f.getLineCount(),
-                        f.getIsJava(), f.getSizeBytes()))
+                        f.getIsJava(), f.getSizeBytes(), f.languageId(), f.kind(), f.canReview(),
+                        f.getDetectionConfidence(), f.getContentHash(), f.getIgnoreReason(), f.getFileName(),
+                        f.selectable() ? "NOT_PARSED" : "NOT_APPLICABLE"))
                 .toList();
         return new SubmissionVO(s.getId(), s.getProjectId(), s.getSubmitType(), s.getStatus(),
                 s.getFileCount(), s.getJavaFileCount(), s.getTotalSize(), s.getErrorMessage(),
-                s.getCreatedAt(), tree);
+                s.getCreatedAt(), tree, files.stream().filter(SubmittedFile::canReview).count());
     }
 }

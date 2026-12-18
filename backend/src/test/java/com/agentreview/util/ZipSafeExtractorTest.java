@@ -154,6 +154,34 @@ class ZipSafeExtractorTest {
         assertThat(result.files().get(0).relativePath()).isEqualTo("src/Main.java");
     }
 
+    @Test
+    void rejectsUnixSymlinkFromCentralDirectory(@TempDir Path tempDir) throws IOException {
+        Path zip = tempDir.resolve("link.zip");
+        try (var out = new ZipArchiveOutputStream(zip)) {
+            ZipArchiveEntry link = new ZipArchiveEntry("src/local.py");
+            link.setUnixMode(0120777);
+            out.putArchiveEntry(link);
+            out.write("sample.py".getBytes(StandardCharsets.UTF_8));
+            out.closeArchiveEntry();
+        }
+        assertThatThrownBy(() -> extractor.extract(zip, tempDir.resolve("out")))
+                .isInstanceOf(BizException.class)
+                .extracting(error -> ((BizException) error).getErrorCode())
+                .isEqualTo(ErrorCode.ZIP_UNSAFE);
+        assertThat(tempDir.resolve("out/src/local.py")).doesNotExist();
+    }
+
+    @Test
+    void rejectsDuplicatePathsInsteadOfOverwriting(@TempDir Path tempDir) throws IOException {
+        Path zip = createZip(tempDir.resolve("duplicate.zip"),
+                List.of(new Entry("src/main.py", "first"), new Entry("src/main.py", "second")));
+        assertThatThrownBy(() -> extractor.extract(zip, tempDir.resolve("out")))
+                .isInstanceOf(BizException.class)
+                .extracting(error -> ((BizException) error).getErrorCode())
+                .isEqualTo(ErrorCode.ZIP_UNSAFE);
+        assertThat(Files.readString(tempDir.resolve("out/src/main.py"))).isEqualTo("first");
+    }
+
     private record Entry(String name, String content) {
     }
 

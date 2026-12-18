@@ -18,11 +18,72 @@ public class SubmittedFile {
     private String filePath;
     private String fileName;
     private Boolean isJava;
+    private String language;
+    private String fileKind;
+    private Boolean reviewable;
+    private Double detectionConfidence;
+    private String ignoreReason;
     private Integer lineCount;
     private Long sizeBytes;
     /** SHA-256，用于证据核验。 */
     private String contentHash;
     private LocalDateTime createdAt;
+
+
+    public String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language;
+    }
+
+    public String getFileKind() {
+        return fileKind;
+    }
+
+    public void setFileKind(String fileKind) {
+        this.fileKind = fileKind;
+    }
+
+    public Boolean getReviewable() {
+        return reviewable;
+    }
+
+    public void setReviewable(Boolean reviewable) {
+        this.reviewable = reviewable;
+    }
+
+    public Double getDetectionConfidence() {
+        return detectionConfidence;
+    }
+
+    public void setDetectionConfidence(Double detectionConfidence) {
+        this.detectionConfidence = detectionConfidence;
+    }
+
+    public String getIgnoreReason() {
+        return ignoreReason;
+    }
+
+    public void setIgnoreReason(String ignoreReason) {
+        this.ignoreReason = ignoreReason;
+    }
+
+    public String languageId() { return language == null ? Boolean.TRUE.equals(isJava) ? "java" : "unknown" : language; }
+
+    public String kind() { return fileKind == null ? Boolean.TRUE.equals(isJava) ? "SOURCE" : "UNKNOWN" : fileKind; }
+
+    public boolean canReview() { return reviewable == null ? Boolean.TRUE.equals(isJava) : reviewable; }
+
+    public boolean isProjectContext() {
+        return ignoreReason == null && java.util.Set.of("CONFIG", "BUILD_MANIFEST", "DOCUMENTATION").contains(kind());
+    }
+
+    public boolean selectable() { return canReview() || "GITIGNORE".equals(ignoreReason)
+            && ("SOURCE".equals(kind()) || "TEST".equals(kind())); }
+
+    public boolean isRuleTarget() { return selectable() && "java".equals(languageId()); }
 
     public Long getId() {
         return id;

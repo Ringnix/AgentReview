@@ -1,9 +1,8 @@
 # API 契约与错误码
 
 > **项目名称：** 基于多智能体协作的代码智能评审系统设计与实现
-> **编制日期：** 2026-12-13
 > **前置文档：** [`01-技术可行性与详细设计.md`](01-技术可行性与详细设计.md)、[`../专项设计/01-需求分析与概要设计.md`](../专项设计/01-需求分析与概要设计.md)
-> **说明：** 本文定义接口的请求体、响应体与错误语义。阶段 3—5 编码必须与本文一致；实现变更须同步修改本文。
+对外业务 API 使用 camelCase，服务间请求与响应使用 snake_case。
 
 ---
 
@@ -17,7 +16,7 @@
 | 编码 | UTF-8 |
 | 请求体 | `application/json`（文件上传用 `multipart/form-data`） |
 | 响应体 | `application/json; charset=utf-8` |
-| 时间格式 | ISO 8601，如 `2026-12-13T16:45:00+08:00` |
+| 时间格式 | ISO 本地日期时间，Java 业务字段为 LocalDateTime |
 | 路径前缀 | 对外 `/api`，服务间 `/internal` |
 
 ### 1.2 认证
@@ -109,7 +108,7 @@
 | 0 | 200 | 成功 | — |
 | **40001** | 400 | 参数校验失败 | 必填项缺失、格式错误、取值越界 |
 | 40002 | 400 | 分页参数非法 | `current < 1` 或 `pageSize > 100` |
-| 40003 | 400 | 上传文件类型不支持 | 非 `.java` / 非 `.zip` |
+| 40003 | 400 | 上传文件类型不支持 | ZIP 入口的文件后缀不符，或片段无法识别 |
 | 40004 | 400 | 上传文件超限 | 单文件、单次数量、总体积超阈值 |
 | 40005 | 400 | 压缩包内容不安全 | 路径穿越、压缩炸弹、符号链接 |
 | **40101** | 401 | 未认证或令牌无效 | 未带令牌、令牌签名错误 |
@@ -127,7 +126,8 @@
 | **42201** | 422 | 当前状态不允许该操作 | 取消已完成任务、重试运行中任务 |
 | 42202 | 422 | 评审模式不可用 | 所选提供方缺少个人密钥和服务端默认密钥 |
 | 42203 | 422 | 未选择任何 Agent | 显式传空列表 |
-| 42204 | 422 | 提交中无可评审的 Java 文件 | 提交内容无 `.java` |
+| 42204 | 422 | 当前规则评审仅支持 Java | RULE 指定范围内只有非 Java 源码，现有兼容码 |
+| 42205 | 422 | 范围内没有可评审的源文件 | 选定范围完全没有源目标 |
 | 42901 | 429 | 请求过于频繁 | 登录失败次数过多、接口限流 |
 | **50001** | 500 | 服务内部错误 | 未预期异常 |
 | 50002 | 500 | 数据库操作失败 | — |
@@ -139,10 +139,10 @@
 | code | 含义 |
 |---|---|
 | `PREPROCESS_FAILED` | 预处理失败（文件读取异常） |
-| `NO_JAVA_FILE` | 提交中无可评审的 Java 文件 |
+| `NO_REVIEWABLE_FILE` | 提交范围无可读取的评审目标 |
 | `ALL_AGENTS_FAILED` | 全部 Agent 执行失败 |
 | `FUSE_FAILED` | 结果融合异常 |
-| `TASK_TIMEOUT` | 任务总超时（Java 定时扫描判定） |
+| `AI_SERVICE_UNAVAILABLE` | Python 调用不可用或 Java 等待 AI 结果超时 |
 | `CANCELLED` | 用户取消 |
 
 ### 2.3 Agent 错误码（存 `agent_execution.error_code`）
@@ -266,8 +266,8 @@
   "repoUrl": "https://github.com/xxx/order-service",
   "branch": "main",
   "taskCount": 12,
-  "lastTaskAt": "2026-12-13T10:00:00+08:00",
-  "createdAt": "2026-12-01T09:00:00+08:00"
+  "lastTaskAt": "2026-01-01T10:00:00",
+  "createdAt": "2026-01-01T09:00:00"
 }
 ```
 
@@ -281,7 +281,6 @@
 | PUT | `/api/projects/{projectId}` | 编辑，字段同创建 | `40301` `40401` |
 | DELETE | `/api/projects/{projectId}` | 删除 | `40301` `40401` `40902` |
 | GET | `/api/projects/{projectId}/review-tasks` | 项目评审历史（分页） | `40301` `40401` |
-| GET | `/api/projects/{projectId}/reports` | 项目历史报告（分页） | `40301` `40401` |
 
 **删除约定：** 项目下存在任务时返回 `40902`，不做级联删除（避免误删评审数据）。
 
@@ -301,22 +300,34 @@
 ```json
 {
   "submissionId": 5,
+  "projectId": 1,
   "submitType": "ZIP",
   "status": "READY",
-  "fileCount": 23,
-  "javaFileCount": 18,
-  "totalSize": 412876,
+  "fileCount": 1,
+  "javaFileCount": 0,
+  "reviewableFileCount": 1,
+  "totalSize": 6,
+  "errorMessage": null,
+  "createdAt": "2026-01-01T13:00:00",
   "fileTree": [
-    { "path": "src/main/java/com/demo/OrderService.java", "lineCount": 245, "isJava": true }
+    {
+      "fileId": 12, "path": "src/main.py", "fileName": "main.py",
+      "lineCount": 1, "isJava": false, "sizeBytes": 6,
+      "language": "python", "fileKind": "SOURCE", "reviewable": true,
+      "detectionConfidence": 0.9, "contentHash": "<SHA-256>",
+      "ignoreReason": null, "parseStatus": "NOT_PARSED"
+    }
   ]
 }
 ```
 
-**错误：** `40003` 类型不支持；`40004` 超限；`40005` 压缩包不安全；`40301` 项目无权限；`42204` 无 Java 文件
+文件清单含 fileName、language、fileKind、reviewable、detectionConfidence、contentHash、ignoreReason 和 parseStatus。语言用小写 ID，分类包括 SOURCE、TEST、CONFIG、BUILD_MANIFEST、DOCUMENTATION、GENERATED、VENDOR、BINARY 和 UNKNOWN。置信度可为空；缺少分类字段的文件按 isJava 解释。parseStatus 表示上传时状态，项目 AST 解析状态按任务汇总。
+
+**错误：** 40003 类型不支持，40004 超限，40005 压缩包不安全，40301 项目无权限
 
 #### POST /api/submissions/files
 
-`multipart/form-data`：`projectId` + 多个 `files`（`.java`）
+`multipart/form-data`：`projectId` + 多个 `files`（UTF-8 源文件，可携带安全的相对路径）
 
 #### POST /api/submissions/snippet
 
@@ -341,11 +352,13 @@
   "fileId": 12,
   "filePath": "src/main/java/com/demo/OrderService.java",
   "lineCount": 245,
+  "sizeBytes": 6084,
+  "contentTruncated": false,
   "content": "package com.demo;\n\npublic class OrderService { ... }"
 }
 ```
 
-**约定：** 返回完整文件内容，前端按行号高亮；单文件超 256 KB 时不返回内容，只返回元数据（DP-06）。
+**约定：** 前端按返回内容与行号高亮。单文件超过配置上限时返回元数据，contentTruncated=true、content=null。二进制与识别为敏感类型的文件拒绝预览。
 
 ### 3.5 评审任务
 
@@ -373,7 +386,7 @@
 | `scopeType` | 否 | `ALL` | `ALL` / `FILES` / `SNIPPET` |
 | `scopeFileIds` | 条件 | `[]` | `scopeType=FILES` 时必填且非空 |
 | `enabledAgents` | 否 | 四个专业 Agent | 传空数组返回 `42203` |
-| `severityFilter` | 否 | 全部 | 用于报告重点展示，不影响检测 |
+| `severityFilter` | 否 | 全部 | 作为兼容字段保存，目前不改变检测、报告统计或列表筛选 |
 
 **响应 `data`：**
 
@@ -382,14 +395,16 @@
   "taskId": 21,
   "status": "PENDING",
   "reviewMode": "AI",
-  "enabledAgents": ["BugAgent", "SecurityAgent", "PerformanceAgent", "QualityAgent"],
-  "createdAt": "2026-12-13T16:45:00+08:00"
+  "enabledAgents": ["BugAgent", "SecurityAgent", "PerformanceAgent", "QualityAgent", "ProjectAnalysisAgent"],
+  "createdAt": "2026-01-01T16:45:00"
 }
 ```
 
-**错误：** `40301` 项目无权限；`40402` 提交不存在；`42202` AI 模式不可用；`42203` 未选 Agent；`50301` AI 服务不可用
+**错误：** `40301` 项目无权限；`42202` AI 模式不可用；`42203` 未选 Agent；`42204` RULE 范围只有非 Java 源文件；`42205` 无可评审源文件
 
-**约定：** 接口在 1 秒内返回（NFR-02），评审异步执行。
+**约定：** 评审异步执行。ALL 和 SNIPPET 使用默认可评审文件，FILES 按所选文件 ID 处理，可显式纳入仅因 .gitignore 排除的源码。启用维度入参使用四个专业名称。ZIP AI 响应包含 ProjectAnalysisAgent，其执行记录类型为 MANAGER、检测器为 LLM。重试专业维度会重新运行该任务的项目分析。单独重试项目分析时复用已成功的文件级发现。
+
+**已知一致性缺口：** 创建任务会独立校验项目与提交的账号归属，但当前未校验提交是否属于请求中的项目。同一账号的前端流程应传入与提交一致的 projectId。
 
 #### GET /api/review-tasks
 
@@ -406,8 +421,8 @@
   "status": "COMPLETED",
   "issueCount": 14,
   "durationMs": 18420,
-  "createdAt": "2026-12-13T16:45:00+08:00",
-  "finishedAt": "2026-12-13T16:45:19+08:00"
+  "createdAt": "2026-01-01T16:45:00",
+  "finishedAt": "2026-01-01T16:45:19"
 }
 ```
 
@@ -428,8 +443,8 @@
   "issueCount": 14,
   "errorCode": null,
   "errorMessage": null,
-  "startedAt": "2026-12-13T16:45:01+08:00",
-  "finishedAt": "2026-12-13T16:45:19+08:00",
+  "startedAt": "2026-01-01T16:45:01",
+  "finishedAt": "2026-01-01T16:45:19",
   "durationMs": 18420,
   "agents": [
     {
@@ -498,11 +513,11 @@
   "level": "WARN",
   "agentName": "SecurityAgent",
   "message": "模型返回空内容，第 1 次重试",
-  "createdAt": "2026-12-13T16:45:12+08:00"
+  "createdAt": "2026-01-01T16:45:12"
 }
 ```
 
-**约定：** 日志 `message` 不含敏感值（§3.5 凭据规范）。
+**约定：** 日志 `message` 不含敏感值。
 
 ### 3.6 问题
 
@@ -567,7 +582,7 @@
     { "agentName": "SecurityAgent", "rawIssueJson": "{...}" },
     { "agentName": "BugAgent", "rawIssueJson": "{...}" }
   ],
-  "createdAt": "2026-12-13T16:45:19+08:00"
+  "createdAt": "2026-01-01T16:45:19"
 }
 ```
 
@@ -604,9 +619,9 @@
   "projectName": "订单服务",
   "reviewMode": "AI",
   "conclusion": "WARN",
-  "summary": "本次评审（AI 模式）覆盖 18 个 Java 文件……",
+  "summary": "本次评审（AI 模式）覆盖 18 个源文件……",
   "issueCount": 14,
-  "generatedAt": "2026-12-13T16:45:19+08:00"
+  "generatedAt": "2026-01-01T16:45:19"
 }
 ```
 
@@ -621,15 +636,18 @@
   "taskId": 21,
   "reviewMode": "AI",
   "conclusion": "WARN",
-  "summary": "本次评审覆盖 18 个 Java 文件，发现 14 个问题，其中高危 3 个。",
+  "summary": "本次评审覆盖 18 个源文件，发现 14 个问题，其中高危 2 个。",
   "coverageNote": null,
   "statistics": {
     "total": 14,
-    "bySeverity": { "CRITICAL": 1, "HIGH": 2, "MEDIUM": 6, "LOW": 4, "INFO": 1 },
+    "bySeverity": { "CRITICAL": 0, "HIGH": 2, "MEDIUM": 7, "LOW": 4, "INFO": 1 },
     "byCategory": { "BUG": 4, "SECURITY": 3, "PERFORMANCE": 2, "QUALITY": 5 },
-    "byAgent": { "BugAgent": 4, "SecurityAgent": 3, "PerformanceAgent": 2, "QualityAgent": 5 }
+    "byAgent": { "BugAgent": 4, "SecurityAgent": 3, "PerformanceAgent": 2, "QualityAgent": 5 },
+    "byLanguage": { "java": 12, "python": 6 },
+    "submittedFiles": 23,
+    "reviewedFiles": 18
   },
-  "generatedAt": "2026-12-13T16:45:19+08:00"
+  "generatedAt": "2026-01-01T16:45:19"
 }
 ```
 
@@ -640,7 +658,9 @@
 已覆盖维度的结果完整有效。
 ```
 
-**错误：** `40301` `40405`（任务未完成或报告未生成）
+统计包含 byLanguage、submittedFiles 和 reviewedFiles。缺少语言统计的报告可返回空值。Markdown 还包含未覆盖原因、项目抽样范围和按语言标记的证据。
+
+**错误：** 40301 无权访问，40405 报告未生成
 
 #### GET /api/reports/{taskId}/export
 
@@ -651,11 +671,11 @@
 | 格式 | Content-Type | 文件名 |
 |---|---|---|
 | `md` | `text/markdown; charset=utf-8` | `review-report-{taskId}.md` |
-| `pdf` | `application/pdf` | `review-report-{taskId}.pdf` |
+
 
 **错误：** `40301` `40405` `40001`（format 非法）
 
-> **PDF 导出现状（阶段 5）：** `format=pdf` 返回 `50001` 并提示"PDF 导出尚未实现，请使用 format=md"。原因：PDF 需中文字体，字体可用性依赖部署环境，留待后续阶段处理。Markdown 导出已实现并通过测试。
+可用导出格式为 Markdown。请求 format=pdf 时返回业务错误 50001。
 
 ### 3.8 统计
 
@@ -698,7 +718,7 @@
 
 `apiKeyConfigured` 仅表示服务端默认 GLM 密钥是否可用。
 
-`PUT /api/admin/review-model` 接受 `provider`（`GLM`、`DEEPSEEK` 或 `OPENAI`）与 `model`。提供 `apiKey` 会新增或替换该提供方的个人密钥。省略或留空会保留原值，`removeApiKey: true` 会移除该提供方的个人密钥。设置密钥和移除密钥不能同时请求。GET 与 PUT 响应均包含 `selected` 和 `providers`。`selected` 包含 `provider`、`model`；`providers[]` 包含 `provider`、`credential`（默认环境变量名称）、`configured` 和 `personalKey`。响应不返回密钥正文。
+`PUT /api/admin/review-model` 接受 `provider`（`GLM`、`DEEPSEEK` 或 `OPENAI`）与 `model`。提供 `apiKey` 会保存该提供方的个人密钥。省略或留空会保留原值，`removeApiKey: true` 会移除该提供方的个人密钥。设置密钥和移除密钥不能同时请求。GET 与 PUT 响应均包含 `selected` 和 `providers`。`selected` 包含 `provider`、`model`；`providers[]` 包含 `provider`、`credential`（默认环境变量名称）、`configured` 和 `personalKey`。响应不返回密钥正文。
 
 **GET /api/admin/review-mode 响应 `data`：**
 
@@ -725,48 +745,54 @@
 
 #### POST /internal/reviews
 
-**请求：**
+**请求示例（ZIP AI 任务）：**
 
 ```json
 {
-  "taskId": 21,
-  "reviewMode": "AI",
-  "storagePath": "submissions/5",
+  "task_id": 21,
   "files": [
-    { "fileId": 12, "filePath": "src/main/java/com/demo/OrderService.java", "lineCount": 245 }
+    {
+      "file_id": 12,
+      "file_path": "src/main.py",
+      "content": "x = 1",
+      "line_count": 1,
+      "language": "python",
+      "file_kind": "SOURCE",
+      "target": true
+    }
   ],
-  "agents": ["BugAgent", "SecurityAgent", "PerformanceAgent", "QualityAgent"],
-  "severityFilter": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
+  "agents": ["BugAgent", "ProjectAnalysisAgent"],
+  "review_model": "GLM:glm-4-flash",
+  "project_name": "示例项目",
+  "previous_findings": []
 }
 ```
 
-**响应：**
+**响应（HTTP 200）：** `{"accepted": true, "task_id": 21}`
 
-```json
-{ "accepted": true, "taskId": 21 }
-```
-
-**错误：** `401` 共享密钥错误；`400` 请求格式错误；`503` 服务繁忙
+**错误：** HTTP 401 共享密钥错误，422 请求校验错误，503 服务未就绪。Python 返回 FastAPI 的 detail 字段。
 
 #### GET /internal/reviews/{taskId}
 
-**Java 侧每 1 秒轮询此接口**，取进度与结果。
+**Java 侧每 1 秒轮询此接口**，取进度与结果。Python 内部接口使用 snake_case。工作流执行时任务阶段为 `RUNNING`，单个 Agent 结束后即可轮询到它的结果。
 
-**执行中响应（`stage` ≠ `DONE` / `FAILED`）：**
+HTTP 404 表示内部任务不存在或已释放。执行中状态为 PENDING 或 RUNNING。
+
+**执行中响应示例：**
 
 ```json
 {
-  "taskId": 21,
-  "stage": "REVIEWING",
+  "task_id": 21,
+  "stage": "RUNNING",
   "agents": [
-    { "agentName": "BugAgent", "detectorType": "LLM", "status": "SUCCESS",
-      "attemptCount": 1, "durationMs": 15230,
-      "promptTokens": 5230, "completionTokens": 812,
-      "errorCode": null, "errorMessage": null },
-    { "agentName": "SecurityAgent", "detectorType": "LLM", "status": "RUNNING",
-      "attemptCount": 1, "durationMs": null,
-      "promptTokens": null, "completionTokens": null,
-      "errorCode": null, "errorMessage": null }
+    { "agent_name": "BugAgent", "detector_type": "LLM", "status": "SUCCESS",
+      "attempt_count": 1, "duration_ms": 15230,
+      "prompt_tokens": 5230, "completion_tokens": 812,
+      "error_code": null, "error_message": null, "raw_result": "{\"issues\":[]}" },
+    { "agent_name": "SecurityAgent", "detector_type": "LLM", "status": "RUNNING",
+      "attempt_count": 0, "duration_ms": null,
+      "prompt_tokens": null, "completion_tokens": null,
+      "error_code": null, "error_message": null, "raw_result": null }
   ]
 }
 ```
@@ -775,21 +801,21 @@
 
 ```json
 {
-  "taskId": 21,
+  "task_id": 21,
   "stage": "DONE",
-  "durationMs": 18420,
+  "duration_ms": 18420,
   "agents": [
     {
-      "agentName": "BugAgent",
-      "detectorType": "LLM",
+      "agent_name": "BugAgent",
+      "detector_type": "LLM",
       "status": "SUCCESS",
-      "attemptCount": 1,
-      "durationMs": 15230,
-      "promptTokens": 5230,
-      "completionTokens": 812,
-      "errorCode": null,
-      "errorMessage": null,
-      "rawResult": "[{\"line\":42,...}]"
+      "attempt_count": 1,
+      "duration_ms": 15230,
+      "prompt_tokens": 5230,
+      "completion_tokens": 812,
+      "error_code": null,
+      "error_message": null,
+      "raw_result": "{\"issues\":[]}"
     }
   ]
 }
@@ -799,26 +825,31 @@
 
 ```json
 {
-  "taskId": 21,
+  "task_id": 21,
   "stage": "FAILED",
-  "errorCode": "ALL_AGENTS_FAILED",
-  "errorMessage": "全部 4 个 Agent 执行失败",
-  "durationMs": 121000,
-  "agents": [ ]
+  "error_code": "ALL_AGENTS_FAILED",
+  "error_message": "全部 Agent 执行失败",
+  "duration_ms": 121000,
+  "agents": [
+    { "agent_name": "BugAgent", "detector_type": "LLM", "status": "FAILED",
+      "attempt_count": 1, "duration_ms": 121000,
+      "prompt_tokens": null, "completion_tokens": null,
+      "error_code": "PARSE_ERROR", "error_message": "模型输出不是合法 JSON", "raw_result": null }
+  ]
 }
 ```
 
 **约定：**
-- `rawResult` 为 Agent 的**原始模型输出**，Java 侧据此做解析、校验、归一化、证据核验、去重、冲突标记（融合在 Java 侧）；
+- `raw_result` 是 JSON 字符串，包含经 Python 预校验后保留的原始问题条目。混合输出可附带 `rejected_issue_count` 作为诊断信息。Java 继续负责最终解析、证据核验和融合；
 - **Python 不做融合、不写库、不回调**；
-- `rawResult` **不得包含 API Key**；
-- Java 轮询超过 `TASK_TIMEOUT_SECONDS` 未见 `DONE`/`FAILED` 时，将任务置为 `FAILED`（`error_code=TASK_TIMEOUT`）。
+- `raw_result` **不得包含 API Key**；
+- Java 等待超过 app.ai-service.read-timeout-ms × 40 时结束轮询（默认约 600 秒）。该轮未返回的 Agent 记录 TASK_TIMEOUT，主任务记为 FAILED，错误码为 AI_SERVICE_UNAVAILABLE。
 
 #### POST /internal/reviews/{taskId}/cancel
 
 **响应：** `{ "accepted": true }`
 
-运行中的任务取消后，Python 停止处理后续分块，并丢弃已取消的执行结果。Java 取走最终结果后也调用此接口释放服务端暂存。
+运行中的任务取消后，Python 移除内存状态并停止后续分块。已发出的模型请求按自身超时结束，已取消结果会丢弃。Java 取走最终结果后也调用此接口释放服务端暂存。
 
 重试由 Java 发起。Java 使用新的内部执行 ID 调用 `POST /internal/reviews`，原对外任务 ID 保持一致。
 
@@ -829,57 +860,10 @@
 ```json
 {
   "status": "UP",
-  "aiModeAvailable": true,
-  "glmBaseUrl": "https://open.bigmodel.cn/api/paas/v4",
-  "glmModel": "glm-4-flash"
+  "ai_mode_available": true,
+  "glm_base_url": "https://open.bigmodel.cn/api/paas/v4",
+  "glm_model": "glm-4-flash"
 }
 ```
 
 > **不返回 `apiKey`。**
-
-### 4.2 回调接口（已废弃）
-
-> **【架构调整】** 融合逻辑移到 Java 侧后，**Python 不再回调 Java**。
->
-> 原设计的三个回调接口（`/internal/callbacks/task-status`、`/agent-status`、`/result`）**全部废弃**，原因：
->
-> | 取消的复杂度 | 说明 |
-> |---|---|
-> | 回调幂等（`seq` 去重） | 不需要——轮询是拉模式 |
-> | 回调重试（指数退避 3 次） | 不需要 |
-> | 回调失败补偿 | 不需要 |
-> | 跨服务写库 | 不需要——只有 Java 写数据库 |
->
-> **现行方案：** Java 轮询 `GET /internal/reviews/{taskId}`（§4.1），取回各 Agent 的 `rawResult` 后，**在 Java 侧完成解析、校验、归一化、证据核验、去重、冲突标记与报告生成**，再落库。
->
-> 详见 [`01-技术可行性与详细设计.md`](01-技术可行性与详细设计.md) §8、§9.5。
-
----
-
-## 5. 接口与需求对应
-
-| 接口组 | 需求编号 |
-|---|---|
-| `/api/auth/*` | FR-01—FR-03 |
-| `/api/users/me*` | FR-05、FR-06 |
-| `/api/projects*` | FR-08—FR-14 |
-| `/api/submissions/*` | FR-15—FR-21 |
-| `/api/review-tasks`（POST） | FR-24—FR-28、FR-42、U-02 |
-| `/api/review-tasks/*` | FR-43—FR-50 |
-| `/api/review-tasks/{id}/issues`、`/api/issues/*` | FR-51—FR-58 |
-| `/api/reports/*` | FR-59—FR-66 |
-| `/api/dashboard/*` | FR-67—FR-71 |
-| `/api/admin/*` | FR-07、FR-29、FR-72、FR-73、U-02 |
-| `/internal/reviews*` | NFR-21、AD-04、DP-01 状态同步（Java 轮询） |
-
----
-
-## 6. 契约变更规则
-
-| 规则 | 说明 |
-|---|---|
-| 文档先行 | 接口变更先改本文，再改代码 |
-| 向后兼容 | 已发布接口不删字段、不改字段语义；新增字段须可选 |
-| 错误码不复用 | 废弃的错误码不再分配给新含义 |
-| 同步更新 | 实现与本文不一致时，必须在阶段验收前修正其中一方 |
-| 敏感信息 | 任何接口响应与服务间通信内容都不得包含密钥、密码、连接串口令 |

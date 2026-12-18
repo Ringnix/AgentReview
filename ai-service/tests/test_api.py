@@ -81,7 +81,7 @@ def test_personal_key_reaches_model_client_without_being_returned(monkeypatch):
     model.chat.return_value = ('{"issues":[]}', 2, 1)
     factory = Mock(return_value=model)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "fixture-server-key")
-    monkeypatch.setattr("app.llm.GlmClient", factory)
+    monkeypatch.setattr("app.llm.LangChainLlmClient", factory)
     key = "fixture-personal-key"
     headers = {"X-Shared-Secret": SECRET, "X-Review-Api-Key": key}
     submitted = client.post(

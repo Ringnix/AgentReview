@@ -26,6 +26,8 @@ public class DetectorFactory {
 
     private static final Logger log = LoggerFactory.getLogger(DetectorFactory.class);
 
+    public static final String PROJECT_AGENT = "ProjectAnalysisAgent";
+
     /** 单个 Agent 的问题数上限，防止规则全开时淹没报告。 */
     public static final int MAX_ISSUES_PER_AGENT = 500;
 
@@ -59,6 +61,11 @@ public class DetectorFactory {
     /** Agent 固定类别。 */
     public static String categoryOf(String agentName) {
         return AGENT_CATEGORY.getOrDefault(agentName, "QUALITY");
+    }
+
+    /** 当前注册的受控静态分析适配器。 */
+    public Map<String, java.util.function.Function<String, Detector>> ruleAdapters() {
+        return Map.of("java", this::ruleDetector);
     }
 
     /** 构造规则模式下的检测器。 */

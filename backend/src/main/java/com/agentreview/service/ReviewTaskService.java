@@ -3,6 +3,7 @@ package com.agentreview.service;
 import com.agentreview.common.BizException;
 import com.agentreview.common.ErrorCode;
 import com.agentreview.common.PageResult;
+import com.agentreview.detector.DetectorFactory;
 import com.agentreview.dto.CreateTaskRequest;
 import com.agentreview.dto.PageQuery;
 import com.agentreview.dto.TaskQuery;
@@ -98,9 +99,27 @@ public class ReviewTaskService {
         }
 
         String reviewMode = resolveReviewMode(request.reviewMode());
-        List<String> agents = resolveAgents(request.enabledAgents());
+        List<String> specialists = resolveAgents(request.enabledAgents());
+        List<String> agents = new java.util.ArrayList<>(specialists);
+        if ("AI".equals(reviewMode) && "ZIP".equals(submission.getSubmitType())) {
+            agents.add(DetectorFactory.PROJECT_AGENT);
+        }
         String scopeType = resolveScopeType(request.scopeType());
         List<Long> scopeFileIds = resolveScopeFiles(request.scopeFileIds(), scopeType, submission.getId());
+
+        List<SubmittedFile> targets = fileMapper.selectList(new LambdaQueryWrapper<SubmittedFile>()
+                        .eq(SubmittedFile::getSubmissionId, submission.getId())).stream()
+                .filter(file -> scopeFileIds.isEmpty() ? file.canReview()
+                        : scopeFileIds.contains(file.getId()) && file.selectable())
+                .toList();
+        long analyzable = "RULE".equals(reviewMode)
+                ? targets.stream().filter(SubmittedFile::isRuleTarget).count() : targets.size();
+        if (analyzable == 0) {
+            throw new BizException("RULE".equals(reviewMode) && !targets.isEmpty()
+                    ? ErrorCode.NO_JAVA_FILE : ErrorCode.NO_REVIEWABLE_FILE,
+                    "RULE".equals(reviewMode) && !targets.isEmpty()
+                            ? "当前规则评审仅支持 Java（PMD / Checkstyle），请选择 AI 评审" : "提交范围内没有可评审的源文件");
+        }
 
         ReviewTask task = new ReviewTask();
         task.setProjectId(request.projectId());
@@ -119,7 +138,7 @@ public class ReviewTaskService {
                 request.severityFilter() == null || request.severityFilter().isEmpty()
                         ? DEFAULT_SEVERITIES : request.severityFilter()));
         task.setStatus("PENDING");
-        task.setTotalFiles(scopeFileIds.isEmpty() ? submission.getJavaFileCount() : scopeFileIds.size());
+        task.setTotalFiles((int) analyzable);
         task.setIssueCount(0);
         task.setCreatedAt(LocalDateTime.now());
         task.setUpdatedAt(LocalDateTime.now());
@@ -129,7 +148,7 @@ public class ReviewTaskService {
             AgentExecution execution = new AgentExecution();
             execution.setTaskId(task.getId());
             execution.setAgentName(agentName);
-            execution.setAgentType("SPECIALIST");
+            execution.setAgentType(DetectorFactory.PROJECT_AGENT.equals(agentName) ? "MANAGER" : "SPECIALIST");
             execution.setDetectorType(detectorTypeFor(reviewMode, agentName));
             execution.setStatus("PENDING");
             execution.setAttemptCount(0);
@@ -197,6 +216,11 @@ public class ReviewTaskService {
                 ? splitAgents(task.getEnabledAgents()) : requestedAgents;
         if (requestedAgents != null && !requestedAgents.isEmpty() && !failed.containsAll(agents)) {
             throw new BizException(ErrorCode.ILLEGAL_STATE, "只能指定失败的 Agent");
+        }
+        if (!agents.isEmpty() && splitAgents(task.getEnabledAgents()).contains(DetectorFactory.PROJECT_AGENT)
+                && !agents.contains(DetectorFactory.PROJECT_AGENT)) {
+            agents = new java.util.ArrayList<>(agents);
+            agents.add(DetectorFactory.PROJECT_AGENT);
         }
         String snapshot = task.getReviewModel();
         boolean ai = "AI".equals(task.getReviewMode());
@@ -372,8 +396,8 @@ public class ReviewTaskService {
                 new LambdaQueryWrapper<SubmittedFile>()
                         .eq(SubmittedFile::getSubmissionId, submissionId)
                         .in(SubmittedFile::getId, scopeFileIds));
-        if (files.size() != scopeFileIds.size()) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "存在不属于本次提交的文件");
+        if (files.size() != scopeFileIds.size() || files.stream().anyMatch(file -> !file.selectable())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "存在不属于本次提交或不可评审的文件");
         }
         return scopeFileIds;
     }

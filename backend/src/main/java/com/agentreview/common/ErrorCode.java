@@ -42,6 +42,7 @@ public enum ErrorCode {
     ILLEGAL_STATE(42201, 422, "当前状态不允许该操作"),
     MODE_UNAVAILABLE(42202, 422, "评审模式不可用"),
     NO_AGENT_SELECTED(42203, 422, "未选择任何 Agent"),
+    NO_REVIEWABLE_FILE(42205, 422, "提交范围内没有可评审的源文件"),
     NO_JAVA_FILE(42204, 422, "提交中无可评审的 Java 文件"),
 
     // 429 限流

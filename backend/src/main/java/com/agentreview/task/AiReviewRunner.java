@@ -80,8 +80,15 @@ public class AiReviewRunner {
     public AiRunResult run(ReviewTask task, List<CodeContext> contexts,
                            List<AgentExecution> executions, AgentStatusWriter writer,
                            BooleanSupplier cancelled) {
+        return run(task, contexts, executions, writer, cancelled, null, List.of());
+    }
+
+    AiRunResult run(ReviewTask task, List<CodeContext> contexts,
+                    List<AgentExecution> executions, AgentStatusWriter writer,
+                    BooleanSupplier cancelled, String projectName, List<RawIssue> previous) {
         List<AiDtos.AiFileInput> files = contexts.stream()
-                .map(c -> new AiDtos.AiFileInput(c.fileId(), c.filePath(), c.content(), c.lineCount()))
+                .map(c -> new AiDtos.AiFileInput(c.fileId(), c.filePath(), c.content(), c.lineCount(),
+                        c.language(), c.fileKind(), c.target()))
                 .toList();
         List<String> agentNames = executions.stream().map(AgentExecution::getAgentName).toList();
 
@@ -92,7 +99,9 @@ public class AiReviewRunner {
         long runId = task.getRunVersion() == null || task.getRunVersion() == 0
                 ? task.getId() : ThreadLocalRandom.current().nextLong(Long.MIN_VALUE, 0);
         String apiKey = sysConfigService.personalApiKey(task.getCreatedBy(), task.getReviewModel());
-        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames, task.getReviewModel(), apiKey));
+        aiServiceClient.submit(new AiDtos.AiSubmitRequest(runId, files, agentNames, task.getReviewModel(), apiKey,
+                projectName, previous.stream().limit(100)
+                        .map(issue -> new AiDtos.ProjectFinding(issue.filePath(), issue.startLine(), issue.title())).toList()));
 
         AiDtos.AiTaskStatus status;
         try {

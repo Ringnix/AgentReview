@@ -9,7 +9,7 @@ import { useRoute } from 'vue-router'
 import { ChevronRight, CodeXml, FileCheck2 } from '@lucide/vue'
 import { ElMessage } from '../ui-feedback'
 import { api } from '../api'
-import { agents, categories, issueStatus, selectOptions, severities } from '../labels'
+import { agents, categories, issueStatus, languageLabel, selectOptions, severities } from '../labels'
 import { useResource } from '../useResource'
 import Pill from '../components/Pill.vue'
 import StateBlock from '../components/StateBlock.vue'
@@ -49,7 +49,8 @@ const source = useResource(() => fileId.value && submission.data.value
 [fileId, submission.data])
 
 const lineEntries = computed(() => (source.data.value?.content || '').split(/\r?\n/))
-const sourceFile = computed(() => submission.data.value?.fileTree.find(file => file.path === issue.data.value?.filePath))
+const fileIndex = computed(() => new Map(submission.data.value?.fileTree.map(file => [file.path, file]) || []))
+const sourceFile = computed(() => fileIndex.value.get(issue.data.value?.filePath))
 const needsReview = value => value.verifyFlag !== 'VERIFIED' || (value.confidence != null && value.confidence < 0.7) || value.conflictFlag === 1
 watch(taskId, () => { drawer.value = false; issueId.value = null; page.value = 1 })
 watch(issue.data, value => { selectedStatus.value = value?.status || ''; fileId.value = null })
@@ -98,7 +99,7 @@ async function saveStatus() {
           <table class="data-table" v-if="taskId()">
             <thead><tr><th>问题</th><th>类别</th><th>严重程度</th><th>状态</th><th>证据</th></tr></thead>
             <tbody><tr v-for="item in data.records" :key="item.issueId" class="linked-table-row">
-              <td><button type="button" class="table-primary issue-row-button row-link" @click="inspect(item.issueId, $event)">{{ item.title }}</button><code class="table-sub">{{ item.filePath }}:{{ item.startLine }}</code></td>
+              <td><button type="button" class="table-primary issue-row-button row-link" @click="inspect(item.issueId, $event)">{{ item.title }}</button><code class="table-sub">{{ item.filePath }}:{{ item.startLine }} · {{ languageLabel(fileIndex.get(item.filePath)) }}</code><span v-if="item.sourceAgents?.includes('ProjectAnalysisAgent')" class="table-sub">项目级 · 跨文件</span></td>
               <td>{{ categories[item.category] || item.category }}</td><td><Pill :value="item.severity" :label="severities[item.severity]" /></td><td>{{ issueStatus[item.status] || item.status }}</td>
               <td><Pill v-if="needsReview(item)" value="WARNING" label="待人工确认" /><span v-else class="muted">已核验</span></td>
             </tr></tbody>
@@ -116,7 +117,7 @@ async function saveStatus() {
         <div v-if="issue.data.value" class="issue-detail stack-form">
           <div class="actions"><Pill :value="issue.data.value.severity" :label="severities[issue.data.value.severity]" /><Pill v-if="needsReview(issue.data.value)" value="WARNING" label="待人工确认" /></div>
           <h2>{{ issue.data.value.title }}</h2>
-          <code class="path-tag">{{ issue.data.value.filePath }}:{{ issue.data.value.startLine }}–{{ issue.data.value.endLine }}</code>
+          <code class="path-tag">{{ issue.data.value.filePath }}:{{ issue.data.value.startLine }}–{{ issue.data.value.endLine }} · {{ languageLabel(sourceFile) }}</code>
           <p>{{ issue.data.value.description }}</p>
           <p v-if="issue.data.value.conflictFlag === 1" class="warning-text">不同 Agent 对该问题的判断存在差异。</p>
           <section><h3>证据</h3><pre class="evidence" v-if="issue.data.value.evidence">{{ issue.data.value.evidence }}</pre><p v-else class="muted">该问题未提供代码证据。</p></section>

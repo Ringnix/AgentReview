@@ -12,7 +12,11 @@ import java.util.List;
  * @param contentHash SHA-256，用于证据核验
  */
 public record CodeContext(Long fileId, String filePath, String content, int lineCount,
-                          String contentHash) {
+                          String contentHash, String language, String fileKind, boolean target) {
+    public CodeContext(Long fileId, String filePath, String content, int lineCount, String contentHash) {
+        this(fileId, filePath, content, lineCount, contentHash, "java", "SOURCE", true);
+    }
+
 
     private static final List<String> EMPTY = List.of();
 

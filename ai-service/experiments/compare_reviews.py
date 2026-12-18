@@ -8,10 +8,11 @@ from uuid import uuid4
 
 import httpx
 
-from app.agents import COMMON_CONSTRAINTS, USER_PROMPT_TEMPLATE
+from app.agents import COMMON_CONSTRAINTS, REVIEW_PROMPT
 from app.config import get_settings
-from app.llm import GlmClient, LlmError, read_issue_list
+from app.llm import LangChainLlmClient, LlmError
 from app.orchestrator import build_numbered_code
+from app.output import read_issue_batch
 
 
 SAMPLES = {
@@ -126,19 +127,21 @@ def cancel_retry_smoke(client, project, submission):
 def single_agent(model, filename, code):
     scope = "同时审查功能缺陷、安全、性能与代码质量"
     lines = len(code.split("\n"))
-    prompt = USER_PROMPT_TEMPLATE.format(
+    system, user = REVIEW_PROMPT.format_messages(
+        system_prompt=f"你是 Java 代码审查专家。{scope}。\n{COMMON_CONSTRAINTS}",
         agent_scope=scope, agent_category="BUG|SECURITY|PERFORMANCE|QUALITY",
         file_path=filename, line_count=lines, start_line=1, end_line=lines,
         numbered_code=build_numbered_code(code, 1, lines),
     )
     start = time.monotonic()
     try:
-        output, input_tokens, output_tokens = model.chat(
-            f"你是 Java 代码审查专家。{scope}。\n{COMMON_CONSTRAINTS}", prompt,
-        )
+        output, input_tokens, output_tokens = model.chat(system.content, user.content)
+        batch = read_issue_batch(output)
+        if batch.rejected and not batch.issues:
+            raise LlmError("INVALID_SCHEMA", "模型输出没有通过校验的问题条目")
         return {"status": "SUCCESS", "seconds": round(time.monotonic() - start, 3),
                 "prompt_tokens": input_tokens, "completion_tokens": output_tokens,
-                "issues": read_issue_list(output)}
+                "issues": batch.issues, "rejected_issue_count": batch.rejected}
     except LlmError as exc:
         return {"status": "FAILED", "seconds": round(time.monotonic() - start, 3),
                 "error": exc.code, "issues": []}
@@ -153,7 +156,7 @@ def main():
     settings = get_settings()
     if not settings.ai_mode_available:
         parser.error("需要配置 GLM_API_KEY")
-    model = GlmClient(settings)
+    model = LangChainLlmClient(settings)
     summary = {
         "run_at": datetime.now().astimezone().isoformat(), "model": settings.glm_model,
         "temperature": settings.temperature, "max_tokens": settings.max_tokens,

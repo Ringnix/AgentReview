@@ -11,13 +11,13 @@ const id = useId()
 const input = ref(null)
 const dragDepth = ref(0)
 const error = ref('')
-const instruction = computed(() => props.archive ? '仅支持一个 .zip 归档' : '支持一个或多个 .java 文件')
-const accept = computed(() => props.archive ? '.zip' : '.java')
+const instruction = computed(() => props.archive ? '仅支持一个 .zip 归档' : '选择一个或多个 UTF-8 源代码文件，由服务端识别语言')
+const accept = computed(() => props.archive ? '.zip' : undefined)
 
 function selectFiles(list, fromDrop = false) {
   const selection = Array.from(list)
   const valid = (!props.archive || selection.length <= 1)
-    && selection.every(file => file.name.toLowerCase().endsWith(accept.value))
+    && (!props.archive || selection.every(file => file.name.toLowerCase().endsWith('.zip')))
   if (!valid) {
     input.value.value = ''
     files.value = []
@@ -38,7 +38,7 @@ function drop(event) {
 
 <template>
   <div class="review-file-drop">
-    <strong class="file-drop-title">{{ archive ? '上传 ZIP 归档' : '上传 Java 文件' }}</strong>
+    <strong class="file-drop-title">{{ archive ? '上传 ZIP 归档' : '上传代码文件' }}</strong>
     <p :id="`${id}-help`" class="file-drop-help">{{ instruction }}</p>
     <label :for="id" class="file-drop-target" :class="{ 'is-dragging': dragDepth > 0 && !disabled }"
       @dragenter.prevent="dragDepth++" @dragover.prevent
@@ -46,7 +46,7 @@ function drop(event) {
       <span class="file-drop-prompt">将{{ archive ? '归档' : '文件' }}拖到这里</span>
       <span aria-hidden="true">或</span>
       <input :id="id" ref="input" type="file" :accept="accept" :multiple="!archive" :disabled="disabled"
-        :aria-label="archive ? '选择 ZIP 归档' : '选择 Java 文件'" :aria-describedby="`${id}-help`"
+        :aria-label="archive ? '选择 ZIP 归档' : '选择代码文件'" :aria-describedby="`${id}-help`"
         @change="selectFiles($event.target.files)">
     </label>
     <p v-if="error" class="file-drop-error" role="alert">{{ error }}</p>

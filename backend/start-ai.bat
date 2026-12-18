@@ -1,2 +1,3 @@
 @echo off
-"%~dp0..\scripts\service-console.bat" "%~dp0start.ps1" -WithAi
+call "%~dp0..\AgentReview.bat" -Component Backend -Mode start -WithAi %*
+exit /b %errorlevel%

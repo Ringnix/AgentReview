@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-file-classification
+      author: agentreview
+      changes:
+        - addColumn:
+            tableName: submitted_file
+            columns:
+              - column:
+                  name: language
+                  type: VARCHAR(24)
+              - column:
+                  name: file_kind
+                  type: VARCHAR(24)
+              - column:
+                  name: reviewable
+                  type: BOOLEAN
+              - column:
+                  name: detection_confidence
+                  type: DOUBLE
+              - column:
+                  name: ignore_reason
+                  type: VARCHAR(64)

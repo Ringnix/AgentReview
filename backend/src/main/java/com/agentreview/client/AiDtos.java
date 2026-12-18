@@ -19,7 +19,10 @@ public final class AiDtos {
     public record AiFileInput(@JsonProperty("file_id") Long fileId,
                               @JsonProperty("file_path") String filePath,
                               @JsonProperty("content") String content,
-                              @JsonProperty("line_count") int lineCount) {
+                              @JsonProperty("line_count") int lineCount,
+                              @JsonProperty("language") String language,
+                              @JsonProperty("file_kind") String fileKind,
+                              @JsonProperty("target") boolean target) {
     }
 
     /** 提交评审请求。 */
@@ -27,10 +30,20 @@ public final class AiDtos {
                                   @JsonProperty("files") List<AiFileInput> files,
                                   @JsonProperty("agents") List<String> agents,
                                   @JsonProperty("review_model") String reviewModel,
-                                  @JsonIgnore String apiKey) {
+                                  @JsonIgnore String apiKey,
+                                  @JsonProperty("project_name") String projectName,
+                                  @JsonProperty("previous_findings") List<ProjectFinding> previousFindings) {
+        public AiSubmitRequest(Long taskId, List<AiFileInput> files, List<String> agents, String reviewModel,
+                               String apiKey) {
+            this(taskId, files, agents, reviewModel, apiKey, null, List.of());
+        }
         @Override
         public String toString() { return "AiSubmitRequest[taskId=" + taskId + "]"; }
     }
+
+    public record ProjectFinding(@JsonProperty("file_path") String filePath,
+                                 @JsonProperty("start_line") Integer startLine,
+                                 @JsonProperty("title") String title) {}
 
     /** 提交响应。 */
     public record AiSubmitResponse(@JsonProperty("accepted") boolean accepted,

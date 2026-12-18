@@ -7,16 +7,25 @@
 from __future__ import annotations
 
 import json
+import operator
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock
+from typing import Annotated, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
+from langgraph.types import Send
+from langsmith import tracing_context
 
 from loguru import logger
 
-from app.agents import AGENT_ORDER, AGENTS, USER_PROMPT_TEMPLATE, get_role
+from app.agents import AGENT_ORDER, AGENTS, COMMON_CONSTRAINTS, REVIEW_PROMPT, get_role
+from app.project_context import LANGUAGE_GUIDES, PROJECT_AGENT, ProjectContextBuilder
 from app.config import Settings
-from app.llm import LlmClient, LlmError, configured_client, read_issue_list
-from app.models import AgentResult, FileInput, ReviewRequest, TaskStatus
+from app.errors import LlmError
+from app.llm import LlmClient, configured_client
+from app.models import AgentResult, ReviewRequest, TaskStatus
+from app.output import read_issue_batch
 
 
 class TaskStore:
@@ -53,9 +62,11 @@ class TaskStore:
                 return
             for index, existing in enumerate(status.agents):
                 if existing.agent_name == result.agent_name:
-                    status.agents[index] = result
+                    agents = status.agents.copy()
+                    agents[index] = result
+                    self._tasks[task_id] = status.model_copy(update={"agents": agents})
                     return
-            status.agents.append(result)
+            self._tasks[task_id] = status.model_copy(update={"agents": [*status.agents, result]})
 
 
 def build_numbered_code(content: str, start: int, end: int) -> str:
@@ -66,44 +77,101 @@ def build_numbered_code(content: str, start: int, end: int) -> str:
 
 
 def split_ranges(total_lines: int, max_chars: int, content: str) -> list[tuple[int, int]]:
-    """按字符上限分块，块间保留 5 行重叠以保留上下文。"""
-    if len(content) <= max_chars:
-        return [(1, total_lines)]
-
+    """按带行号的字符数分块，相邻窗口最多重叠 5 行。"""
+    lines = content.split("\n")
+    total_lines = min(total_lines, len(lines))
     ranges: list[tuple[int, int]] = []
     start = 1
     while start <= total_lines:
         end = start
         size = 0
-        while end <= total_lines and size < max_chars:
-            size += len(content.split("\n")[end - 1]) + 1
+        while end <= total_lines:
+            next_size = len(lines[end - 1]) + len(str(end)) + 4
+            if end > start and size + next_size > max_chars:
+                break
+            size += next_size
             end += 1
         ranges.append((start, min(end - 1, total_lines)))
         if end > total_lines:
             break
-        start = max(end - 5, start + 1)
+        start = end - min(5, (end - start) // 4)
     return ranges
 
 
+def valid_location(location: dict, windows: list[dict]) -> bool:
+    evidence = (location.get("evidence") or "").strip()
+    if not evidence:
+        return False
+    for window in windows:
+        if location["file_path"] != window["file_path"]:
+            continue
+        lines = window["text"].split("\n")
+        start = location["start_line"] - window["start_line"]
+        end = (location.get("end_line") or location["start_line"]) - window["start_line"]
+        if 0 <= start <= end < len(lines) and evidence in "\n".join(lines[start:end + 1]):
+            return True
+    return False
+
+
+class ReviewState(TypedDict, total=False):
+    started: float
+    agents: list[str]
+    results: Annotated[list[AgentResult], operator.add]
+
+
+class AgentWorkItem(TypedDict):
+    agent_name: str
+
+
+def dispatch_agents(state: ReviewState) -> list[Send] | str:
+    return [Send("run_agent", AgentWorkItem(agent_name=name)) for name in state["agents"]
+            if name != PROJECT_AGENT] or "project_review"
+
+
 class Orchestrator:
-    """任务主流程。"""
+    """保留 API 的调用入口，执行 LangGraph 评审工作流。"""
 
     def __init__(self, settings: Settings, client: LlmClient, store: TaskStore) -> None:
         self._settings = settings
         self._client = client
         self._store = store
+        builder = StateGraph(ReviewState, context_schema=ReviewRequest)
+        builder.add_node("initialize", self._initialize)
+        builder.add_node("run_agent", self._execute_agent)
+        builder.add_node("finalize", self._finalize)
+        builder.add_node("project_review", self._project_review)
+        builder.add_edge(START, "initialize")
+        builder.add_conditional_edges("initialize", dispatch_agents, ["run_agent", "project_review"])
+        builder.add_edge("run_agent", "project_review")
+        builder.add_edge("project_review", "finalize")
+        builder.add_edge("finalize", END)
+        self._graph = builder.compile()
 
     def prepare(self, request: ReviewRequest) -> None:
         self._store.put(TaskStatus(task_id=request.task_id, stage="PENDING"))
 
     def run(self, request: ReviewRequest, prepared: bool = False) -> None:
-        started = time.monotonic()
+        if not prepared:
+            self.prepare(request)
+        if self._store.get(request.task_id) is None:
+            return
+        # The request, including its private key, belongs to runtime context only.
+        with tracing_context(enabled=False):
+            self._graph.invoke({"started": time.monotonic()}, context=request,
+                               config={"max_concurrency": 4})
+
+    def _initialize(self, _state: ReviewState, runtime: Runtime[ReviewRequest]) -> ReviewState:
+        request = runtime.context
         # 已知 Agent 按固定顺序，未知 Agent 保留并标记为失败，不静默替换
         known = [name for name in AGENT_ORDER if name in request.agents]
-        unknown = [name for name in request.agents if name not in AGENTS]
+        unknown = [name for name in request.agents if name not in AGENTS and name != PROJECT_AGENT]
         agents = known + unknown
         if not agents:
             agents = list(AGENT_ORDER)
+
+        if PROJECT_AGENT in request.agents:
+            agents.append(PROJECT_AGENT)
+            request._project = ProjectContextBuilder(request.files, request.project_name)
 
         initial = TaskStatus(
             task_id=request.task_id,
@@ -113,35 +181,116 @@ class Orchestrator:
                 for name in agents
             ],
         )
-        if not prepared:
-            self.prepare(request)
         self._store.finish(initial)
+        return {"agents": agents}
 
-        results: list[AgentResult] = []
-        with ThreadPoolExecutor(max_workers=min(len(agents), 4)) as pool:
-            futures = {
-                pool.submit(self._run_agent, request, name): name
-                for name in agents
-            }
-            for future in as_completed(futures):
-                result = future.result()
-                results.append(result)
-                self._store.update_agent(request.task_id, result)
+    def _execute_agent(self, work: AgentWorkItem, runtime: Runtime[ReviewRequest]) -> ReviewState:
+        request = runtime.context
+        name = work["agent_name"]
+        self._store.update_agent(request.task_id, AgentResult(agent_name=name, status="RUNNING"))
+        result = self._run_agent(request, name)
+        self._store.update_agent(request.task_id, result)
+        return {"results": [result]}
 
-        duration = int((time.monotonic() - started) * 1000)
-        failed = [r for r in results if r.status == "FAILED"]
-        stage = "FAILED" if len(failed) == len(results) and results else "DONE"
+
+    def _project_review(self, state: ReviewState, runtime: Runtime[ReviewRequest]) -> ReviewState:
+        request = runtime.context
+        if PROJECT_AGENT not in state["agents"] or self._store.get(request.task_id) is None:
+            return {}
+        self._store.update_agent(request.task_id, AgentResult(agent_name=PROJECT_AGENT, status="RUNNING"))
+        started = time.monotonic()
+        custom = None
+        try:
+            project = request._project
+            windows = project.project_windows(max(1200, self._settings.max_input_chars) * 2 // 3)
+            prior = [item.model_dump() for item in request.previous_findings]
+            for result in state.get("results", []):
+                if result.status == "SUCCESS":
+                    prior.extend(json.loads(result.raw_result)["issues"][:50])
+            prior = [{key: item.get(key) for key in ("file_path", "start_line", "title")}
+                     for item in prior[:100]]
+            if not windows:
+                raise LlmError("PROJECT_CONTEXT_EMPTY", "项目分析没有可用的原文窗口")
+            if request.review_model:
+                api_key = request._api_key.get_secret_value() if request._api_key else None
+                custom = configured_client(self._settings, request.review_model, api_key)
+            overview = project.overview()
+            inputs = "\n".join([
+                "审查模块接口、配置、依赖和跨文件契约，只补充专业 Agent 尚未报告的真实问题。",
+                "输出 {\"issues\": [...]}，沿用问题字段。每条增加 related 数组，元素含 file_path、"
+                "start_line、evidence。至少给出另一个不同文件的证据，证据必须逐字引用窗口中的原文。",
+                "项目索引：" + json.dumps(overview, ensure_ascii=False)[:2800],
+                "已发现：" + json.dumps(prior, ensure_ascii=False)[:1800],
+                "真实路径与原文窗口：" + json.dumps(windows, ensure_ascii=False),
+            ])
+            output, prompt_tokens, completion_tokens = (custom or self._client).chat(COMMON_CONSTRAINTS, inputs)
+            batch = read_issue_batch(output)
+            issues = []
+            known = {(item["file_path"], item["start_line"], item["title"]) for item in prior}
+            duplicates = 0
+            for issue in batch.issues:
+                if not valid_location(issue, windows):
+                    continue
+                related = [location for location in (issue.pop("related", None) or [])
+                           if location["file_path"] != issue["file_path"] and valid_location(location, windows)]
+                key = (issue["file_path"], issue["start_line"], issue["title"])
+                if key in known:
+                    duplicates += 1
+                    continue
+                if not related:
+                    continue
+                known.add(key)
+                issue["description"] += "\n\n关联位置：" + "；".join(
+                    f'{item["file_path"]}:{item["start_line"]}' for item in related)
+                issues.append(issue)
+            rejected = batch.rejected + len(batch.issues) - len(issues) - duplicates
+            if rejected and not issues:
+                raise LlmError("INVALID_SCHEMA", "项目问题缺少可核验的跨文件证据")
+            result = AgentResult(
+                agent_name=PROJECT_AGENT, status="SUCCESS", attempt_count=1,
+                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                raw_result=json.dumps({"issues": issues, "rejected_issue_count": rejected,
+                                       "project": {"frameworks": overview["frameworks"],
+                                                   "resolved_edges": overview["resolved_edges"],
+                                                   "parse_status": overview["parse_status"],
+                                                   "sampled_files": sorted({w["file_path"] for w in windows})}},
+                                      ensure_ascii=False),
+            )
+        except LlmError as exc:
+            result = AgentResult(agent_name=PROJECT_AGENT, status="FAILED", attempt_count=1,
+                                 error_code=exc.code, error_message=exc.message)
+        except Exception as exc:
+            logger.error("项目分析失败：{}", type(exc).__name__)
+            result = AgentResult(agent_name=PROJECT_AGENT, status="FAILED", attempt_count=1,
+                                 error_code="PROJECT_ANALYSIS_ERROR", error_message=type(exc).__name__)
+        finally:
+            if custom:
+                try:
+                    custom.close()
+                except Exception as exc:
+                    logger.warning("关闭项目分析模型客户端失败：{}", type(exc).__name__)
+        result.duration_ms = int((time.monotonic() - started) * 1000)
+        self._store.update_agent(request.task_id, result)
+        return {"results": [result]}
+
+    def _finalize(self, state: ReviewState, runtime: Runtime[ReviewRequest]) -> ReviewState:
+        results = state["results"]
+        order = {name: index for index, name in enumerate(state["agents"])}
+        stage = "FAILED" if all(result.status == "FAILED" for result in results) else "DONE"
 
         self._store.finish(TaskStatus(
-            task_id=request.task_id,
+            task_id=runtime.context.task_id,
             stage=stage,
-            duration_ms=duration,
+            duration_ms=int((time.monotonic() - state["started"]) * 1000),
             error_code="ALL_AGENTS_FAILED" if stage == "FAILED" else None,
             error_message="全部 Agent 执行失败" if stage == "FAILED" else None,
-            agents=sorted(results, key=lambda r: agents.index(r.agent_name)),
+            agents=sorted(results, key=lambda result: order[result.agent_name]),
         ))
+        return {}
 
     def _run_agent(self, request: ReviewRequest, agent_name: str) -> AgentResult:
+        if self._store.get(request.task_id) is None:
+            return AgentResult(agent_name=agent_name, status="SKIPPED")
         role = get_role(agent_name)
         if role is None:
             return AgentResult(
@@ -154,8 +303,9 @@ class Orchestrator:
 
         started = time.monotonic()
         issues: list = []
-        prompt_tokens = 0
-        completion_tokens = 0
+        rejected = 0
+        prompt_tokens: int | None = 0
+        completion_tokens: int | None = 0
 
         custom = None
         try:
@@ -163,28 +313,52 @@ class Orchestrator:
                 api_key = request._api_key.get_secret_value() if request._api_key else None
                 custom = configured_client(self._settings, request.review_model, api_key)
             client = custom or self._client
+            chunk_count = 0
             for file in request.files:
+                if not file.target:
+                    continue
                 for start, end in split_ranges(
                         max(file.line_count, 1),
                         self._settings.max_input_chars,
                         file.content):
                     if self._store.get(request.task_id) is None:
                         return AgentResult(agent_name=agent_name, status="SKIPPED")
-                    user_prompt = USER_PROMPT_TEMPLATE.format(
+                    chunk_count += 1
+                    if chunk_count > 400:
+                        raise LlmError("REVIEW_BUDGET", "单个 Agent 超过 400 个评审窗口，请缩小文件范围")
+                    numbered = build_numbered_code(file.content, start, end)
+                    if len(numbered) > self._settings.max_input_chars:
+                        raise LlmError("REVIEW_BUDGET", "存在超出模型输入预算的长行，请拆行或缩小文件范围")
+                    system, user = REVIEW_PROMPT.format_messages(
+                        system_prompt=role.system_prompt,
                         agent_scope=role.scope,
                         agent_category=role.category,
                         file_path=file.file_path,
                         line_count=file.line_count,
                         start_line=start,
                         end_line=end,
-                        numbered_code=build_numbered_code(file.content, start, end),
+                        numbered_code=numbered,
+                        language=file.language,
+                        file_kind=file.file_kind,
+                        language_guide=LANGUAGE_GUIDES.get(file.language, "根据实际语言语义检查。"),
+                        related_context=request._project.local_context(file.file_path) if request._project else "无",
                     )
-                    content, pt, ct = client.chat(role.system_prompt, user_prompt)
-                    if not content.strip():
-                        raise LlmError("PARSE_EMPTY", "模型返回空内容")
-                    issues.extend(read_issue_list(content))
-                    prompt_tokens += pt or 0
-                    completion_tokens += ct or 0
+                    content, pt, ct = client.chat(system.content, user.content)
+                    batch = read_issue_batch(content)
+                    allowed = [issue for issue in batch.issues
+                               if issue["file_path"].replace(chr(92), "/").removeprefix("./") == file.file_path
+                               and start <= issue["start_line"] <= (issue.get("end_line") or issue["start_line"]) <= end]
+                    issues.extend(allowed)
+                    rejected += len(batch.issues) - len(allowed)
+                    rejected += batch.rejected
+                    prompt_tokens = None if pt is None or prompt_tokens is None else prompt_tokens + pt
+                    completion_tokens = None if ct is None or completion_tokens is None else completion_tokens + ct
+
+            if rejected:
+                logger.warning("任务 {} Agent {} 格式错误：{} 条无效结果",
+                               request.task_id, agent_name, rejected)
+                if not issues:
+                    raise LlmError("INVALID_SCHEMA", "模型输出没有通过校验的问题条目")
 
             duration = int((time.monotonic() - started) * 1000)
             return AgentResult(
@@ -194,7 +368,8 @@ class Orchestrator:
                 duration_ms=duration,
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
-                raw_result=json.dumps({"issues": issues}, ensure_ascii=False),
+                raw_result=json.dumps({"issues": issues, **({"rejected_issue_count": rejected} if rejected else {})},
+                                      ensure_ascii=False),
             )
         except LlmError as exc:
             duration = int((time.monotonic() - started) * 1000)
@@ -220,4 +395,7 @@ class Orchestrator:
             )
         finally:
             if custom:
-                custom.close()
+                try:
+                    custom.close()
+                except Exception as exc:
+                    logger.warning("Agent {} 关闭模型客户端失败：{}", agent_name, type(exc).__name__)

@@ -9,7 +9,7 @@ from loguru import logger
 
 from app import api
 from app.config import get_settings
-from app.llm import build_client
+from app.llm import LangChainLlmClient, build_client
 from app.orchestrator import Orchestrator, TaskStore
 
 
@@ -22,7 +22,11 @@ async def lifespan(_: FastAPI):
     api.configure(settings, store, orchestrator)
     logger.info("AI 服务启动，AI 模式可用={}，模型={}",
                 settings.ai_mode_available, settings.glm_model)
-    yield
+    try:
+        yield
+    finally:
+        if isinstance(client, LangChainLlmClient):
+            client.close()
 
 
 app = FastAPI(
