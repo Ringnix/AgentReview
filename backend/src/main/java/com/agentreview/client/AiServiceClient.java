@@ -3,6 +3,7 @@ package com.agentreview.client;
 import com.agentreview.common.BizException;
 import com.agentreview.common.ErrorCode;
 import com.agentreview.config.AiServiceProperties;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import org.slf4j.Logger;
@@ -11,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestClientException;
 
 /**
@@ -94,5 +96,27 @@ public class AiServiceClient {
             log.warn("AI 服务健康检查失败 reason={}", e.getMessage());
             return null;
         }
+    }
+
+    public JsonNode changeImpact(String operation, Object request) {
+        try {
+            JsonNode response = restClient.post()
+                    .uri("/internal/change-impact/{operation}", operation)
+                    .body(request)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response != null) {
+                return response;
+            }
+        } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == 422) {
+                JsonNode body = error.getResponseBodyAs(JsonNode.class);
+                String detail = body == null ? null : body.path("detail").textValue();
+                throw new BizException(ErrorCode.PARAM_INVALID, detail == null ? "变更分析参数无效" : detail);
+            }
+        } catch (RestClientException error) {
+            log.warn("变更分析调用失败 operation={} error={}", operation, error.getClass().getSimpleName());
+        }
+        throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "变更分析服务暂不可用");
     }
 }

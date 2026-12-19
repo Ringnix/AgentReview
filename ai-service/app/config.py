@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("AI_SERVICE_SHARED_SECRET", "SHARED_SECRET"))
     storage_root: str = Field(
         validation_alias=AliasChoices("STORAGE_ROOT", "storage_root"))
+    change_repository_root: str | None = None
 
     glm_api_key: str | None = None
     glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"

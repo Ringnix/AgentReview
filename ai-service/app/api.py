@@ -5,11 +5,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import subprocess
+
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
 from loguru import logger
-from pydantic import SecretStr
+from pydantic import BaseModel, Field, SecretStr
 
 from app.config import Settings
+from app.git_changes import change_snapshot, changed_lines, git, impact_snapshot
 from app.models import HealthResponse, ReviewRequest, SubmitResponse, TaskStatus
 from app.orchestrator import Orchestrator, TaskStore
 
@@ -34,6 +38,79 @@ def _verify(secret: str | None) -> None:
     if secret != _settings.shared_secret:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="共享密钥错误")
+
+
+class RepositoryRequest(BaseModel):
+    repository: str = Field(min_length=1, max_length=160)
+
+
+class ComparisonRequest(RepositoryRequest):
+    base: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+    target: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+
+
+class FileChangeRequest(ComparisonRequest):
+    index: int = Field(ge=0, lt=500)
+
+
+def _local_repository(name: str, secret: str | None) -> Path:
+    _verify(secret)
+    if not _settings.change_repository_root:
+        raise HTTPException(422, "请先配置 CHANGE_REPOSITORY_ROOT")
+    if name in {".", ".."} or any(char in name for char in "/\\:\0"):
+        raise HTTPException(422, "请输入仓库目录名")
+    root = Path(_settings.change_repository_root).resolve()
+    repo = (root / name).resolve()
+    git_dir = repo / ".git"
+    if repo.parent != root or git_dir.resolve() != git_dir or not git_dir.is_dir():
+        raise HTTPException(422, "仓库目录下没有该 Git 仓库")
+    return repo
+
+
+@router.post("/change-impact/import")
+def import_repository(request: RepositoryRequest, x_shared_secret: str | None = Header(default=None)) -> dict:
+    repo = _local_repository(request.repository, x_shared_secret)
+    try:
+        data = git(repo, "log", "--branches", "HEAD", "-n", "100", "-z", "--encoding=UTF-8", "--format=%H%x00%aI%x00%s")
+    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+        raise HTTPException(422, "无法读取仓库提交。请确认仓库已有提交且 Git 可用") from error
+    fields = data.decode("utf-8", errors="replace").split("\0")[:-1]
+    return {"repository": request.repository, "commits": [
+        {"id": sha, "date": date, "subject": subject}
+        for sha, date, subject in zip(fields[::3], fields[1::3], fields[2::3], strict=True)
+    ]}
+
+
+def _comparison(repo: Path, request: ComparisonRequest) -> dict:
+    snapshot = change_snapshot(repo, request.base, request.target)
+    if len(snapshot["changes"]) > 500:
+        raise HTTPException(422, "变更超过 500 个文件，请选择更近的两个版本")
+    for entry in snapshot["changes"]:
+        for key in ("old_path", "new_path"):
+            path = entry[key]
+            if path is not None and any("\ud800" <= char <= "\udfff" for char in path):
+                raise HTTPException(422, "提交含无法以 UTF-8 表示的文件路径")
+    return snapshot
+
+
+@router.post("/change-impact/compare")
+def compare_repository(request: ComparisonRequest, x_shared_secret: str | None = Header(default=None)) -> dict:
+    repo = _local_repository(request.repository, x_shared_secret)
+    try:
+        snapshot = _comparison(repo, request)
+        snapshot["impact"] = impact_snapshot(repo, snapshot, 2)
+        return snapshot
+    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+        raise HTTPException(422, "版本比较失败，请重新导入仓库并选择提交") from error
+
+
+@router.post("/change-impact/lines")
+def compare_file(request: FileChangeRequest, x_shared_secret: str | None = Header(default=None)) -> dict:
+    repo = _local_repository(request.repository, x_shared_secret)
+    try:
+        return changed_lines(repo, _comparison(repo, request), request.index)
+    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+        raise HTTPException(422, "无法读取所选文件的版本差异") from error
 
 
 @router.get("/health", response_model=HealthResponse)

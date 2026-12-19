@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/', name: 'dashboard', component: () => import('./views/Dashboard.vue'), meta: { title: '工作台' } },
     { path: '/projects/:id?', name: 'projects', component: () => import('./views/Projects.vue'), meta: { title: '项目管理' } },
     { path: '/review', name: 'review', component: () => import('./views/NewReview.vue'), meta: { title: '发起评审' } },
+    { path: '/change-impact', name: 'change-impact', component: () => import('./views/ChangeImpact.vue'), meta: { title: '变更影响' } },
     { path: '/tasks/:id?', name: 'tasks', component: () => import('./views/Tasks.vue'), meta: { title: '任务中心' } },
     { path: '/results/:id?', name: 'results', component: () => import('./views/Results.vue'), meta: { title: '评审结果' } },
     { path: '/reports/:id?', name: 'reports', component: () => import('./views/Reports.vue'), meta: { title: '报告与历史' } },

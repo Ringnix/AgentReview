@@ -14,7 +14,23 @@ Design and Implementation of a Multi-Agent-Based Software Change Impact Analysis
 | 多智能体 | 复用专业评审，补充影响解释与测试建议，统一核验结论所引用的位置与证据。 |
 | 风险和报告 | 展示路径、候选测试、风险理由和覆盖范围。历史按提交对查询，可比较不同版本的分析结果。 |
 
-首轮实现为命令行原型。它按两个提交生成变更文件清单，并可对基准和目标版本分别执行反向导入分析，输出依赖路径与导入行号。支持 Java、Python、JavaScript、TypeScript 文件的索引入口，依赖解析沿用双设的静态推断。每侧最多索引 200 个文件，每文件最多 128 KiB。删除文件的依赖可在基准侧核对。网页仓库接入、行级差异映射、测试推荐、风险评级和报告属于后续联调范围。
+当前实现提供命令行原型和「变更影响」页面。网页可以导入已配置目录中的本机 Git 仓库，选择两个提交，查看新增、删除、修改或重命名，并打开文件查看原行号、新行号及对应源码。基准和目标版本分别执行反向导入分析，显示传播路径及导入行号。删除文件的依赖可在基准侧核对。
+
+### 本机运行与接口
+
+1. 在启动模型分析服务前设置 `CHANGE_REPOSITORY_ROOT` 为绝对目录，例如 `D:/review-repositories`。
+2. 把已经获取的可信 Git 仓库放为该目录的直接子目录，例如 `D:/review-repositories/AgentReview`。目录需含普通 `.git` 子目录。应仅存放允许本机登录账号读取的仓库。
+3. 启动前端、Java 和 Python。登录后进入「变更影响」，填入 `AgentReview`，导入并选择基准提交和目标提交。功能不需要模型 API 密钥。
+
+Java 提供已认证的 `POST /api/change-impact/import`、`/compare`、`/lines`，并通过共享密钥转发到 Python 的同名内部端点。导入请求传 `repository` 目录名，比较增加 `base`、`target` 两个完整提交 ID，行级查看再增加 `index`（变更文件在比较结果中的零基索引）。Git 读取提交对象，未提交文件不进入比较。
+
+导入列出各本地分支和当前 HEAD 可达的最近 100 条提交。单次比较最多 500 个变更文件，单文件展示最多前 600 行差异。索引入口识别 Java、Python、JavaScript、TypeScript，每侧最多索引 200 个文件，每文件最多 128 KiB，反向依赖深度为 2。超出索引范围的变更会出现在页面的覆盖提示中。当前行级位置对应 Git 差异，后续还需把位置映射到语法声明，并完成测试推荐、风险评级和报告。
+
+### 联调与测试
+
+本轮使用独立 MySQL、Java 后端、Python 服务和 Edge。Java 通过 208 项测试。Python 通过 73 项，跳过 3 项真实模型用例。Edge 通过 6 项，跳过 1 项真实模型用例，变更影响专项复跑通过。新增用例创建两个真实 Git 提交，经页面导入及选择版本，核对删除与新增行、两侧依赖证据、登录校验和目录边界。Maven 打包和 Vite 生产构建通过。
+
+运行浏览器专项时，Python 服务和 Playwright 应使用同一个可写测试目录作为 `CHANGE_REPOSITORY_ROOT`。在 frontend 目录运行 `npm run test:e2e -- change-impact.spec.js`。测试仅在该目录内创建临时 Git 仓库，并使用测试账号。
 
 从 ai-service 目录运行：`python -m experiments.change_snapshot .. HEAD~1 HEAD --impact --max-depth 2`。
 

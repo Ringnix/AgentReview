@@ -6,7 +6,7 @@ import pytest
 from app.change_impact import ImpactCandidate, find_dependents
 from app.models import FileInput
 from app.project_context import ProjectContextBuilder
-from experiments.change_snapshot import change_snapshot, impact_snapshot
+from app.git_changes import changed_lines, change_snapshot, impact_snapshot
 
 
 def test_snapshot_resolves_commits_and_tracks_a_rename(tmp_path: Path):
@@ -41,6 +41,11 @@ def test_snapshot_resolves_commits_and_tracks_a_rename(tmp_path: Path):
         "path": "client.py", "dependency_path": ("service.py", "client.py"), "import_lines": (1,),
     }]
     assert impact[1]["candidates"] == []
+    assert changed_lines(tmp_path, change_snapshot(tmp_path, "HEAD^", "HEAD"), 0) == {
+        "lines": [{"old_line": 1, "new_line": None, "text": "answer = 42"}],
+        "reason": None,
+        "truncated": False,
+    }
 
 
 def test_reverse_dependency_paths_keep_edge_evidence_and_depth_limit():

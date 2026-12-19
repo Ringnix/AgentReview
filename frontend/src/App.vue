@@ -3,7 +3,7 @@ import BrandLogo from './components/BrandLogo.vue'
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  Activity, Blocks, ClipboardList, FileCheck2, FolderKanban, LayoutDashboard,
+  Activity, Blocks, ClipboardList, FileCheck2, FolderKanban, GitCompareArrows, LayoutDashboard,
   Menu, ScanLine, Settings2, X,
 } from '@lucide/vue'
 import { ElMessage, notice, confirmation, settleConfirmation } from './ui-feedback'
@@ -29,6 +29,7 @@ const nav = [
   { name: 'dashboard', path: '/', label: '工作台', icon: LayoutDashboard },
   { name: 'projects', path: '/projects', label: '项目管理', icon: FolderKanban },
   { name: 'review', path: '/review', label: '发起评审', icon: ScanLine },
+  { name: 'change-impact', path: '/change-impact', label: '变更影响', icon: GitCompareArrows },
   { name: 'tasks', path: '/tasks', label: '任务中心', icon: Activity },
   { name: 'results', path: '/results', label: '评审结果', icon: ClipboardList },
   { name: 'reports', path: '/reports', label: '报告与历史', icon: FileCheck2 },
