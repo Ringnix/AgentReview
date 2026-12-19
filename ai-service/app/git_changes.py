@@ -66,14 +66,18 @@ def read_blobs(repo: Path, object_ids: list[bytes]):
 
 
 def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
-    from app.change_impact import find_dependents
+    from app.change_impact import find_dependents, recommend_tests
     from app.models import FileInput
     from app.project_context import ProjectContextBuilder
 
     results = []
     for side, path_key in (("base", "old_path"), ("target", "new_path")):
         commit = snapshot[f"{side}_commit"]
-        seeds = {entry[path_key] for entry in snapshot["changes"] if entry[path_key] is not None}
+        paths_to_changes = {
+            entry[path_key]: change_index
+            for change_index, entry in enumerate(snapshot["changes"]) if entry[path_key] is not None
+        }
+        seeds = paths_to_changes.keys()
         entries = git(repo, "ls-tree", "-rlz", "--full-tree", commit).split(b"\0")
         eligible = []
         skipped = 0
@@ -81,7 +85,7 @@ def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
             metadata, _, raw_path = entry.partition(b"\t")
             mode, kind, object_id, size = metadata.split()
             path = raw_path.decode("utf-8", errors="surrogateescape")
-            language = SUPPORTED_EXTENSIONS.get(PurePosixPath(path).suffix)
+            language = SUPPORTED_EXTENSIONS.get(PurePosixPath(path).suffix.lower())
             if kind != b"blob" or mode not in (b"100644", b"100755") or not language:
                 continue
             if int(size) > MAX_FILE_BYTES or path.encode("utf-8", errors="replace").decode() != path:
@@ -103,12 +107,16 @@ def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
                 language=language, line_count=len(content.splitlines()),
             ))
         index = ProjectContextBuilder(files, None)
+        candidates = find_dependents(index, seeds, max_depth)
         results.append({
             "revision": side,
             "indexed_files": len(files),
             "skipped_supported_files": skipped + max(0, len(eligible) - MAX_INDEXED_FILES),
             "unindexed_changes": sorted(seeds - index.index.keys()),
-            "candidates": [asdict(candidate) for candidate in find_dependents(index, seeds, max_depth)],
+            "candidates": [asdict(candidate) for candidate in candidates],
+            "recommended_tests": recommend_tests(candidates, paths_to_changes, {
+                file.file_path: file.language for file in files
+            }),
         })
     return results
 
@@ -118,20 +126,26 @@ MAX_DIFF_LINES = 600
 
 
 def changed_lines(repo: Path, snapshot: dict, index: int) -> dict:
+    from app.change_symbols import symbols_at_lines
+
     if index < 0 or index >= len(snapshot["changes"]):
         raise ValueError("未找到指定的变更文件")
     change = snapshot["changes"][index]
     paths = list(dict.fromkeys(path for path in (change["old_path"], change["new_path"]) if path))
+    sources = {}
     for revision, key in (("base", "old_path"), ("target", "new_path")):
         path = change[key]
         if path is None:
             continue
         entry = git(repo, "ls-tree", "-lz", snapshot[f"{revision}_commit"], "--", path)
-        mode, kind, _, size = entry.partition(b"\t")[0].split()
+        mode, kind, object_id, size = entry.partition(b"\t")[0].split()
         if kind != b"blob" or mode not in (b"100644", b"100755"):
             return {"lines": [], "reason": "此条目不是普通文本文件", "truncated": False}
         if int(size) > MAX_FILE_BYTES:
             return {"lines": [], "reason": "文件超过 128 KiB，未展开行级差异", "truncated": False}
+        language = SUPPORTED_EXTENSIONS.get(PurePosixPath(path).suffix.lower())
+        if language:
+            sources[revision] = (object_id, language)
     raw = git(repo, "-c", "color.ui=false", "diff", "--no-ext-diff", "--no-textconv",
               "--no-color", "--find-renames=50%", "--unified=0", snapshot["base_commit"],
               snapshot["target_commit"], "--", *paths)
@@ -140,6 +154,7 @@ def changed_lines(repo: Path, snapshot: dict, index: int) -> dict:
     except UnicodeDecodeError:
         return {"lines": [], "reason": "文件不是 UTF-8 文本", "truncated": False}
     lines = []
+    truncated = False
     old_line = new_line = None
     for text in patch.split("\n"):
         if text.startswith("diff --git "):
@@ -149,11 +164,27 @@ def changed_lines(repo: Path, snapshot: dict, index: int) -> dict:
             old_line, new_line = int(hunk[1]), int(hunk[3])
         elif old_line is not None and new_line is not None and text.startswith(("+", "-")):
             if len(lines) == MAX_DIFF_LINES:
-                return {"lines": lines, "reason": None, "truncated": True}
+                truncated = True
+                break
             if text.startswith("-"):
                 lines.append({"old_line": old_line, "new_line": None, "text": text[1:]})
                 old_line += 1
             else:
                 lines.append({"old_line": None, "new_line": new_line, "text": text[1:]})
                 new_line += 1
-    return {"lines": lines, "reason": None if lines else "没有可展开的文本行变更", "truncated": False}
+    for revision, line_key in (("base", "old_line"), ("target", "new_line")):
+        side_lines = [line for line in lines if line[line_key] is not None]
+        if revision not in sources or not side_lines:
+            continue
+        object_id, language = sources[revision]
+        blob = next(read_blobs(repo, [object_id]))
+        try:
+            blob.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        symbols = symbols_at_lines(blob, language, {line[line_key] for line in side_lines})
+        for line in side_lines:
+            symbol = symbols.get(line[line_key])
+            if symbol:
+                line["symbol"] = asdict(symbol)
+    return {"lines": lines, "reason": None if lines else "没有可展开的文本行变更", "truncated": truncated}

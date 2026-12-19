@@ -3,7 +3,8 @@ import subprocess
 
 import pytest
 
-from app.change_impact import ImpactCandidate, find_dependents
+from app.change_impact import ImpactCandidate, find_dependents, recommend_tests
+from app.change_symbols import ChangedSymbol, symbols_at_lines
 from app.models import FileInput
 from app.project_context import ProjectContextBuilder
 from app.git_changes import changed_lines, change_snapshot, impact_snapshot
@@ -60,3 +61,35 @@ def test_reverse_dependency_paths_keep_edge_evidence_and_depth_limit():
     assert find_dependents(index, ["service.py"], max_depth=1) == [direct]
     assert find_dependents(index, ["service.py"]) == [direct, indirect]
     assert find_dependents(index, ["missing.py"]) == []
+
+
+@pytest.mark.parametrize(("language", "source", "line", "symbol"), [
+    ("java", b"class S {\n  S() {}\n}\n", 2, ChangedSymbol("S.S", "method", 2, 2)),
+    ("javascript", b"export class S {\n  run() { return 1 }\n}\n", 2, ChangedSymbol("S.run", "method", 2, 2)),
+    ("typescript", b"export const run = () => {\n  return 1\n}\n", 2, ChangedSymbol("run", "function", 1, 3)),
+    ("python", b"class S:\n    @staticmethod\n    def run():\n        pass\n", 2, ChangedSymbol("S.run", "method", 2, 4)),
+    ("python", b"class S:\n    x = 1\n", 2, ChangedSymbol("S", "class", 1, 2)),
+])
+def test_maps_to_most_specific_declaration(language, source, line, symbol):
+    assert symbols_at_lines(source, language, {line}) == {line: symbol}
+
+
+def test_does_not_guess_between_declarations_on_the_same_line():
+    source = b"function first() {} function second() {}\n"
+    assert symbols_at_lines(source, "javascript", {1}) == {}
+
+
+def test_recommends_directly_changed_test_and_excludes_non_test_dependents():
+    source = "src/service.ts"
+    direct = "src/service.spec.ts"
+    dependent = "src/consumer.test.ts"
+    helper = "src/helper.ts"
+    recommendations = recommend_tests(
+        [ImpactCandidate(helper, (source, helper), (1,)),
+         ImpactCandidate(dependent, (source, helper, dependent), (1, 5))],
+        {source: 0, direct: 1},
+        {path: "typescript" for path in (source, direct, dependent, helper)},
+    )
+    assert [(item["path"], item["change_index"], item["import_lines"]) for item in recommendations] == [
+        (direct, 1, ()), (dependent, 0, (1, 5)),
+    ]

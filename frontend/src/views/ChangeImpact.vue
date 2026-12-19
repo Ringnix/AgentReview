@@ -1,5 +1,5 @@
 <script setup>
-import { ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 import { api } from '../api'
 
 const repositoryName = ref('')
@@ -13,6 +13,7 @@ const selected = ref(-1)
 const diff = shallowRef(null)
 const diffError = ref('')
 const diffBusy = ref(false)
+const diffHeading = ref(null)
 let fileRequest = 0
 
 function clearComparison() {
@@ -54,12 +55,17 @@ async function compare() {
   }
 }
 
-async function inspectFile(index) {
+async function inspectFile(index, reveal = false) {
   const request = ++fileRequest
   selected.value = index
   diff.value = null
   diffError.value = ''
   diffBusy.value = true
+  if (reveal) {
+    await nextTick()
+    if (request !== fileRequest) return
+    diffHeading.value?.focus()
+  }
   try {
     const snapshot = result.value
     const details = await api('POST', '/change-impact/lines', {
@@ -81,6 +87,8 @@ const fileLabel = file => file.old_path && file.new_path && file.old_path !== fi
   ? `${file.old_path} → ${file.new_path}`
   : file.new_path || file.old_path
 const statusLabel = status => ({ A: '新增', D: '删除', M: '修改', R: '重命名', C: '复制', T: '类型变化' }[status[0]] || status)
+const symbolLabel = { function: '函数', method: '方法', class: '类', interface: '接口' }
+const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试类命名', 'js-ts': 'JavaScript / TypeScript 测试文件约定' }
 </script>
 
 <template>
@@ -122,24 +130,52 @@ const statusLabel = status => ({ A: '新增', D: '删除', M: '修改', R: '重�
           </li>
         </ul>
         <div v-if="selected >= 0" class="impact-diff">
-          <h3>{{ fileLabel(result.changes[selected]) }}</h3>
+          <h3 ref="diffHeading" tabindex="-1">{{ fileLabel(result.changes[selected]) }}</h3>
           <p v-if="diffBusy" role="status">正在读取行级差异…</p>
           <p v-if="diffError" role="alert" class="error-text">{{ diffError }}</p>
           <template v-if="diff">
             <p v-if="diff.reason">{{ diff.reason }}</p>
             <div v-if="diff.lines.length" class="table-scroll">
               <table class="data-table diff-table">
-                <thead><tr><th scope="col">原行</th><th scope="col">新行</th><th scope="col">变更内容</th></tr></thead>
+                <thead><tr><th scope="col">原行</th><th scope="col">新行</th><th scope="col">变更内容</th><th scope="col">所属声明</th></tr></thead>
                 <tbody>
                   <tr v-for="(line, index) in diff.lines" :key="index" :class="line.old_line === null ? 'diff-added' : 'diff-deleted'">
                     <td>{{ line.old_line }}</td><td>{{ line.new_line }}</td>
                     <td><code>{{ line.old_line === null ? '+' : '−' }} {{ line.text }}</code></td>
+                    <td v-if="line.symbol" class="diff-symbol">
+                      <span>{{ symbolLabel[line.symbol.kind] }}</span>
+                      <code>{{ line.symbol.name }}</code>
+                      <small class="muted">{{ line.symbol.start_line }}–{{ line.symbol.end_line }} 行</small>
+                    </td>
+                    <td v-else class="muted">—</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <p v-if="diff.truncated">仅展示前 600 行变更。</p>
           </template>
+        </div>
+      </section>
+      <section class="panel impact-panel">
+        <h2>推荐测试</h2>
+        <p class="muted">按测试文件约定和静态导入依赖推荐，结果供回归验证时参考。</p>
+        <div v-for="side in result.impact" :key="side.revision" class="impact-recommendations">
+          <h3>{{ side.revision === 'base' ? '基准版本' : '目标版本' }}候选</h3>
+          <p v-if="!side.recommended_tests.length">当前索引内未找到测试候选。</p>
+          <ul v-else class="impact-list">
+            <li v-for="candidate in side.recommended_tests" :key="candidate.path" class="impact-path">
+              <strong><code>{{ candidate.path }}</code></strong>
+              <span class="muted"> · {{ testConvention[candidate.convention] }}</span>
+              <p v-if="!candidate.import_lines.length">该测试文件本身发生变更。</p>
+              <p v-else>
+                <code>{{ candidate.dependency_path[0] }}</code>
+                <span v-for="(path, step) in candidate.dependency_path.slice(1)" :key="path">
+                  → <code>{{ path }}:{{ candidate.import_lines[step] }}</code>
+                </span>
+              </p>
+              <button class="text-button" type="button" @click="inspectFile(candidate.change_index, true)">查看起点差异</button>
+            </li>
+          </ul>
         </div>
       </section>
       <section v-for="side in result.impact" :key="side.revision" class="panel impact-panel">
@@ -175,6 +211,9 @@ const statusLabel = status => ({ A: '新增', D: '删除', M: '修改', R: '重�
 .impact-path { overflow-wrap: anywhere; }
 .diff-table th:nth-child(-n + 2), .diff-table td:nth-child(-n + 2) { width: 65px; text-align: right; }
 .diff-table code { white-space: pre; }
+.diff-symbol { min-width: 140px; }
+.diff-symbol code, .diff-symbol small { display: block; }
+.impact-recommendations { display: grid; gap: 8px; }
 .diff-added { background: var(--success-soft); }
 .diff-deleted { background: var(--critical-soft); }
 </style>

@@ -24,13 +24,19 @@ Design and Implementation of a Multi-Agent-Based Software Change Impact Analysis
 
 Java 提供已认证的 `POST /api/change-impact/import`、`/compare`、`/lines`，并通过共享密钥转发到 Python 的同名内部端点。导入请求传 `repository` 目录名，比较增加 `base`、`target` 两个完整提交 ID，行级查看再增加 `index`（变更文件在比较结果中的零基索引）。Git 读取提交对象，未提交文件不进入比较。
 
-导入列出各本地分支和当前 HEAD 可达的最近 100 条提交。单次比较最多 500 个变更文件，单文件展示最多前 600 行差异。索引入口识别 Java、Python、JavaScript、TypeScript，每侧最多索引 200 个文件，每文件最多 128 KiB，反向依赖深度为 2。超出索引范围的变更会出现在页面的覆盖提示中。当前行级位置对应 Git 差异，后续还需把位置映射到语法声明，并完成测试推荐、风险评级和报告。
+导入列出各本地分支和当前 HEAD 可达的最近 100 条提交。单次比较最多 500 个变更文件，单文件展示最多前 600 行差异。索引入口识别 Java、Python、JavaScript、TypeScript，每侧最多索引 200 个文件，每文件最多 128 KiB，反向依赖深度为 2。超出索引范围的变更会出现在页面的覆盖提示中。
+
+删除行按基准版本定位，新增行按目标版本定位。语法树在行号覆盖的声明中选择最内层的命名函数、方法、类或接口，并保留外层名称和声明区间。找不到声明或同一行有多个同层候选时，页面保留原始差异并将声明栏留空。推荐测试按版本列出，依据为测试文件命名或目录约定，以及本文件直接变更或从变更文件出发的最短反向导入路径。路径上的行号位于导入方，可跳到起点文件查看所属声明。推荐以文件为粒度，风险评级和报告属于后续工作。
+
+`/lines` 在匹配到声明时为差异行附上 `symbol`，包含 `name`、`kind`、`start_line`、`end_line`。`/compare` 的每侧影响结果提供 `recommended_tests`，其中 `change_index` 指向变更文件清单，`convention` 表示命名依据，`dependency_path` 与 `import_lines` 保存路径及逐边行号。直接修改的测试仅有自身路径，导入行号为空。
 
 ### 联调与测试
 
 本轮使用独立 MySQL、Java 后端、Python 服务和 Edge。Java 通过 208 项测试。Python 通过 73 项，跳过 3 项真实模型用例。Edge 通过 6 项，跳过 1 项真实模型用例，变更影响专项复跑通过。新增用例创建两个真实 Git 提交，经页面导入及选择版本，核对删除与新增行、两侧依赖证据、登录校验和目录边界。Maven 打包和 Vite 生产构建通过。
 
 运行浏览器专项时，Python 服务和 Playwright 应使用同一个可写测试目录作为 `CHANGE_REPOSITORY_ROOT`。在 frontend 目录运行 `npm run test:e2e -- change-impact.spec.js`。测试仅在该目录内创建临时 Git 仓库，并使用测试账号。
+
+声明定位与测试推荐扩展后，Python 回归通过 80 项，跳过 3 项真实模型用例。Edge 回归通过 6 项，跳过 1 项真实模型用例。专项浏览器用例核对了修改前后所属方法、删除函数的基准侧定位、两跳测试推荐证据，以及无关测试排除。Vite 生产构建通过。
 
 从 ai-service 目录运行：`python -m experiments.change_snapshot .. HEAD~1 HEAD --impact --max-depth 2`。
 

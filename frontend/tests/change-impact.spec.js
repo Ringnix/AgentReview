@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-test('导入 Git 仓库后展示两个提交的行级差异和影响路径', async ({ page, request }) => {
+test('显示修改和删除所涉及的声明及测试推荐依据', async ({ page, request }) => {
   const root = process.env.CHANGE_REPOSITORY_ROOT
   test.skip(!root, '需为 Python 和 Playwright 配置同一 CHANGE_REPOSITORY_ROOT')
   const repo = await mkdtemp(join(root, 'change-impact-'))
@@ -15,12 +15,17 @@ test('导入 Git 仓库后展示两个提交的行级差异和影响路径', asy
     git('config', 'user.email', 'fixture@example.test')
     git('config', 'user.name', 'Fixture')
     git('config', 'commit.gpgsign', 'false')
-    await writeFile(join(repo, 'service.py'), 'answer = 41\n')
+    await writeFile(join(repo, 'service.py'), 'class Service:\n    def answer(self):\n        return 41\n')
     await writeFile(join(repo, 'client.py'), '\nimport service\n')
+    await writeFile(join(repo, 'test_client.py'), 'import client\n')
+    await writeFile(join(repo, 'obsolete.py'), 'def removed():\n    return 10\n')
+    await writeFile(join(repo, 'test_obsolete.py'), 'import obsolete\n')
+    await writeFile(join(repo, 'test_unrelated.py'), 'def test_unrelated():\n    pass\n')
     git('add', '.')
     git('commit', '-qm', 'base fixture')
     const base = git('rev-parse', 'HEAD')
-    await writeFile(join(repo, 'service.py'), 'answer = 42\n')
+    await writeFile(join(repo, 'service.py'), 'class Service:\n    def answer(self):\n        return 42\n')
+    git('rm', 'obsolete.py')
     git('commit', '-qam', 'target fixture')
     const target = git('rev-parse', 'HEAD')
 
@@ -44,10 +49,18 @@ test('导入 Git 仓库后展示两个提交的行级差异和影响路径', asy
     await page.getByLabel('基准提交').selectOption(base)
     await page.getByLabel('目标提交').selectOption(target)
     await page.getByRole('button', { name: '分析变更' }).click()
-    await expect(page.getByText('client.py:2', { exact: true })).toHaveCount(2)
-    await page.getByRole('button', { name: /service\.py/ }).click()
-    await expect(page.getByRole('row', { name: /1.*answer = 41/ })).toBeVisible()
-    await expect(page.getByRole('row', { name: /1.*answer = 42/ })).toBeVisible()
+    const recommendations = page.locator('section').filter({ has: page.getByRole('heading', { name: '推荐测试' }) })
+    await expect(recommendations.getByText('client.py:2', { exact: true })).toHaveCount(2)
+    await expect(recommendations.getByText('test_client.py', { exact: true })).toHaveCount(2)
+    await expect(recommendations.getByText('test_obsolete.py', { exact: true })).toHaveCount(1)
+    await expect(recommendations.getByText('test_unrelated.py', { exact: true })).toHaveCount(0)
+    await recommendations.getByRole('listitem').filter({ hasText: 'test_client.py' }).first()
+      .getByRole('button', { name: '查看起点差异' }).click()
+    await expect(page.getByRole('row', { name: /3.*return 41.*Service\.answer/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /3.*return 42.*Service\.answer/ })).toBeVisible()
+    await recommendations.getByRole('listitem').filter({ hasText: 'test_obsolete.py' })
+      .getByRole('button', { name: '查看起点差异' }).click()
+    await expect(page.getByRole('row', { name: /2.*return 10.*removed/ })).toBeVisible()
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
