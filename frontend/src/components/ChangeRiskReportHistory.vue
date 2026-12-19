@@ -1,6 +1,8 @@
 <script setup>
 import { onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { api } from '../api'
+import { changeRisks as risks } from '../labels'
+import ChangeRiskReportComparison from './ChangeRiskReportComparison.vue'
 import ChangeRiskReportDetails from './ChangeRiskReportDetails.vue'
 
 const props = defineProps({ revision: { type: Number, required: true } })
@@ -15,11 +17,59 @@ const openId = ref('')
 const detail = shallowRef(null)
 const detailBusy = ref(false)
 const detailError = ref('')
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-const risks = { CRITICAL: '严重', HIGH: '高', MEDIUM: '中', LOW: '低', UNDETERMINED: '待判定' }
+const selection = shallowRef([])
+const comparison = shallowRef(null)
+const comparisonBusy = ref(false)
+const comparisonError = ref('')
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium' })
 const statusLabels = { RUNNING: '生成中', FAILED: '生成失败', DONE: '已完成' }
 let listRequest = 0
 let detailRequest = 0
+let comparisonRequest = 0
+
+function selected(id) {
+  return selection.value.some(entry => entry.id === id)
+}
+
+function canSelect(entry) {
+  return selected(entry.id) || (entry.status === 'DONE' && selection.value.length < 2
+    && (!selection.value.length || selection.value[0].repository === entry.repository))
+}
+
+function updateSelection(entries) {
+  selection.value = entries
+  comparisonRequest++
+  comparison.value = null
+  comparisonError.value = ''
+  comparisonBusy.value = false
+}
+
+function toggle(entry) {
+  if (selected(entry.id)) {
+    updateSelection(selection.value.filter(item => item.id !== entry.id))
+  } else if (canSelect(entry)) {
+    updateSelection([...selection.value, entry])
+  }
+}
+
+async function compareSelection() {
+  const [baseline, other] = selection.value
+  if (!other || comparisonBusy.value) return
+  const request = ++comparisonRequest
+  comparisonBusy.value = true
+  comparisonError.value = ''
+  comparison.value = null
+  try {
+    const result = await api('POST', '/change-impact/reports/compare', {
+      baselineId: baseline.id, comparisonId: other.id,
+    })
+    if (request === comparisonRequest) comparison.value = result
+  } catch (failure) {
+    if (request === comparisonRequest) comparisonError.value = failure.message
+  } finally {
+    if (request === comparisonRequest) comparisonBusy.value = false
+  }
+}
 
 async function load(nextPage) {
   const request = ++listRequest
@@ -99,9 +149,14 @@ watch(() => props.revision, () => load(page.value))
     <p v-else-if="!loading && !entries.length">没有符合条件的历史报告。</p>
     <div v-if="entries.length" class="table-scroll">
       <table class="data-table history-table">
-        <thead><tr><th scope="col">仓库</th><th scope="col">基准版本</th><th scope="col">目标版本</th><th scope="col">创建时间</th><th scope="col">状态 / 风险</th><th scope="col">报告</th></tr></thead>
+        <thead><tr><th scope="col">选择</th><th scope="col">仓库</th><th scope="col">基准版本</th><th scope="col">目标版本</th><th scope="col">创建时间</th><th scope="col">状态 / 风险</th><th scope="col">报告</th></tr></thead>
         <tbody>
           <tr v-for="entry in entries" :key="entry.id">
+            <td>
+              <input type="checkbox" :checked="selected(entry.id)" :disabled="!canSelect(entry)"
+                :aria-label="`选择报告 ${entry.repository} ${entry.target.slice(0, 12)} ${dateFormat.format(new Date(entry.createdAt))}`"
+                @change="toggle(entry)">
+            </td>
             <td>{{ entry.repository }}</td>
             <td><code :title="entry.base">{{ entry.base.slice(0, 12) }}</code></td>
             <td><code :title="entry.target">{{ entry.target.slice(0, 12) }}</code></td>
@@ -122,6 +177,27 @@ watch(() => props.revision, () => load(page.value))
       <span>第 {{ page }} 页</span>
       <button class="text-button" type="button" :disabled="!hasMore || loading" @click="changePage(page + 1)">下一页</button>
     </nav>
+    <div v-if="entries.length || selection.length" class="history-selection">
+      <p class="muted">依次勾选同一仓库的两份已完成报告。第一份为基准，第二份为对比。</p>
+      <ul v-if="selection.length">
+        <li v-for="(entry, index) in selection" :key="entry.id">
+          {{ index === 0 ? '基准报告' : '对比报告' }} · {{ entry.repository }} ·
+          <code :title="entry.base">{{ entry.base.slice(0, 12) }}</code> →
+          <code :title="entry.target">{{ entry.target.slice(0, 12) }}</code> ·
+          <time :datetime="entry.createdAt">{{ dateFormat.format(new Date(entry.createdAt)) }}</time>
+        </li>
+      </ul>
+      <div v-if="selection.length" class="history-pages">
+        <button class="button button-primary" type="button" :disabled="selection.length !== 2 || comparisonBusy"
+          @click="compareSelection">对比报告</button>
+        <button v-if="selection.length === 2" class="text-button" type="button"
+          @click="updateSelection([...selection].reverse())">交换顺序</button>
+        <button class="text-button" type="button" @click="updateSelection([])">清除选择</button>
+      </div>
+      <p v-if="comparisonBusy" role="status">正在对比报告…</p>
+      <p v-if="comparisonError" class="error-text" role="alert">{{ comparisonError }}</p>
+    </div>
+    <ChangeRiskReportComparison v-if="comparison" :result="comparison" />
     <div v-if="openId" class="history-detail" aria-live="polite">
       <p v-if="detailBusy" role="status">正在读取报告…</p>
       <p v-if="detailError" class="error-text" role="alert">{{ detailError }}</p>
@@ -143,6 +219,9 @@ watch(() => props.revision, () => load(page.value))
 .history-filters label { display: grid; gap: 5px; flex: 1 1 150px; min-width: 0; font-weight: 650; }
 .history-filters input { width: 100%; }
 .history-table :is(code, time, button) { white-space: nowrap; }
+.history-table input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.history-selection { display: grid; gap: 8px; min-width: 0; }
+.history-selection ul { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
 .history-detail { display: grid; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px; min-width: 0; }
 .history-detail > button { justify-self: start; }
 .history-versions { overflow-wrap: anywhere; }

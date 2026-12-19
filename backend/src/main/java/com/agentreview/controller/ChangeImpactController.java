@@ -6,6 +6,7 @@ import com.agentreview.common.ErrorCode;
 import com.agentreview.common.Result;
 import com.agentreview.security.CurrentUser;
 import com.agentreview.security.LoginUser;
+import com.agentreview.service.ChangeRiskReportComparison;
 import com.agentreview.service.ChangeRiskReportService;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
@@ -81,6 +82,12 @@ public class ChangeImpactController {
         return Result.ok(reports.detail(user.userId(), id));
     }
 
+    @PostMapping("/reports/compare")
+    public Result<ChangeRiskReportComparison> compareReports(@CurrentUser LoginUser user,
+                                                            @RequestBody @Valid ReportComparison query) {
+        return Result.ok(reports.compareReports(user.userId(), query.baselineId(), query.comparisonId()));
+    }
+
     private static String nonblank(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
@@ -90,6 +97,9 @@ public class ChangeImpactController {
     }
 
     public record ReportQuery(@NotBlank @Pattern(regexp = JOB_ID) String job) {}
+
+    public record ReportComparison(@NotBlank @Pattern(regexp = JOB_ID) String baselineId,
+                                   @NotBlank @Pattern(regexp = JOB_ID) String comparisonId) {}
 
     public record HistoryQuery(@Size(max = 160) String repository,
                                @Pattern(regexp = "[0-9a-fA-F]{4,64}") String base,

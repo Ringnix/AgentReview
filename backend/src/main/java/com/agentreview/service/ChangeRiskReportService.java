@@ -96,6 +96,26 @@ public class ChangeRiskReportService {
         return new History(rows.subList(0, Math.min(rows.size(), PAGE_SIZE)), rows.size() > PAGE_SIZE);
     }
 
+    public ChangeRiskReportComparison compareReports(long owner, String baselineId, String comparisonId) {
+        if (baselineId.equals(comparisonId)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请选择两份不同的报告");
+        }
+        Detail baseline = detail(owner, baselineId);
+        Detail comparison = detail(owner, comparisonId);
+        if (!baseline.summary().repository().equals(comparison.summary().repository())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请选择同一仓库的两份报告");
+        }
+        if (!comparable(baseline) || !comparable(comparison)) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE, "仅可对比已完成且包含分析结果的报告");
+        }
+        return ChangeRiskReportComparison.between(baseline, comparison);
+    }
+
+    private static boolean comparable(Detail detail) {
+        return "DONE".equals(detail.summary().status()) && detail.report() != null
+                && detail.report().path("findings").isArray();
+    }
+
     @Scheduled(fixedDelay = 2000)
     public void collect() {
         List<Pending> jobs = jdbc.sql("""
