@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { changeRisks as risks } from '../labels'
+import ChangeRiskExportButton from './ChangeRiskExportButton.vue'
 import ChangeRiskFindingEvidence from './ChangeRiskFindingEvidence.vue'
 
 const props = defineProps({ result: { type: Object, required: true } })
@@ -16,7 +17,10 @@ const onlyInOne = computed(() => [
 
 <template>
   <section class="comparison" aria-labelledby="change-comparison-title">
-    <h3 id="change-comparison-title">{{ result.baseline.summary.repository }} · 报告对比结果</h3>
+    <header class="comparison-heading">
+      <h3 id="change-comparison-title">{{ result.baseline.summary.repository }} · 报告对比结果</h3>
+      <ChangeRiskExportButton :report-id="result.baseline.summary.id" :comparison-id="result.comparison.summary.id" />
+    </header>
     <p class="muted">新增与消失按两份报告的已检出问题统计。取样范围或分析状态的变化也可能影响结果。</p>
     <div class="comparison-sides">
       <div v-for="side in sides" :key="side.label">
@@ -66,6 +70,7 @@ const onlyInOne = computed(() => [
 
 <style scoped>
 .comparison { display: grid; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px; min-width: 0; }
+.comparison-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; }
 .comparison-group, .comparison-sides > div { display: grid; gap: 8px; min-width: 0; }
 .comparison-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 .comparison-versions { overflow-wrap: anywhere; }

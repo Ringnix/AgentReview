@@ -95,7 +95,7 @@ public record ChangeRiskReportComparison(
         JsonNode report = detail.report();
         long failedAgents = StreamSupport.stream(report.path("agents").spliterator(), false)
                 .filter(agent -> !"SUCCESS".equals(agent.path("status").asText())).count();
-        return new Snapshot(detail.summary(), report.path("sampled_files").asInt(),
+        return new Snapshot(detail.summary(), report.path("reason").asText(), report.path("sampled_files").asInt(),
                 report.path("changed_files").asInt(), report.path("sampling_limited").asBoolean(), failedAgents);
     }
 
@@ -103,7 +103,7 @@ public record ChangeRiskReportComparison(
 
     private record Anchor(String path, String kind, String location) {}
 
-    public record Snapshot(ChangeRiskReportService.Summary summary, int sampledFiles, int changedFiles,
+    public record Snapshot(ChangeRiskReportService.Summary summary, String reason, int sampledFiles, int changedFiles,
                            boolean samplingLimited, long failedAgents) {}
 
     public record RiskChange(JsonNode before, JsonNode after) {}

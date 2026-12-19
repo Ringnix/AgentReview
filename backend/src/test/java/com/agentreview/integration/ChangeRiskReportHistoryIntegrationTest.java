@@ -1,8 +1,10 @@
 package com.agentreview.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
@@ -88,8 +90,51 @@ class ChangeRiskReportHistoryIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.riskChanges").isEmpty());
     }
 
+    @Test
+    void downloadsMarkdownWithTheSameAccessRulesAsReportHistory() throws Exception {
+        String username = uniqueUsername();
+        String token = registerAndLogin(username, "Review-test-25!");
+        long owner = jdbc.sql("SELECT id FROM sys_user WHERE username = :name")
+                .param("name", username).query(Long.class).single();
+        String baseline = report(owner, "示例仓库", "DONE");
+        String next = report(owner, "示例仓库", "DONE");
+        String otherRepository = report(owner, "other-repo", "DONE");
+        String failed = report(owner, "示例仓库", "FAILED");
+        String outside = registerAndLogin(uniqueUsername(), "Review-test-25!");
+        var single = mockMvc.perform(download(token, baseline))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/markdown;charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"change-risk-report-" + baseline + ".md\""))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(single).contains("示例仓库", "a".repeat(40), "b".repeat(40), "整体风险等级");
+
+        var difference = mockMvc.perform(compareRequest("/compare/export", token, baseline, next))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/markdown;charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"change-risk-comparison-" + baseline + "-" + next + ".md\""))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(difference).contains("示例仓库", baseline, next, "新增问题（0）", "消失问题（0）", "风险等级变化（0）");
+
+        mockMvc.perform(download(outside, baseline)).andExpect(status().isNotFound());
+        mockMvc.perform(download(token, failed)).andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(compareRequest("/compare/export", outside, baseline, next)).andExpect(status().isNotFound());
+        mockMvc.perform(compareRequest("/compare/export", token, baseline, otherRepository)).andExpect(status().isBadRequest());
+        mockMvc.perform(compareRequest("/compare/export", token, baseline, failed)).andExpect(status().isUnprocessableEntity());
+    }
+
+    private MockHttpServletRequestBuilder download(String token, String id) {
+        return get(HISTORY + "/" + id + "/export").header(HttpHeaders.AUTHORIZATION, bearer(token));
+    }
+
     private MockHttpServletRequestBuilder compare(String token, String baseline, String comparison) {
-        return post(HISTORY + "/compare").header(HttpHeaders.AUTHORIZATION, bearer(token))
+        return compareRequest("/compare", token, baseline, comparison);
+    }
+
+    private MockHttpServletRequestBuilder compareRequest(String action, String token, String baseline, String comparison) {
+        return post(HISTORY + action).header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"baselineId":"%s","comparisonId":"%s"}

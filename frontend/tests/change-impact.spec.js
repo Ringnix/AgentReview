@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
@@ -10,6 +10,11 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
   const repo = await mkdtemp(join(root, 'change-impact-'))
   const name = basename(repo)
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim()
+  async function downloadMarkdown(button, filename) {
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+    expect(download.suggestedFilename()).toMatch(filename)
+    return readFile(await download.path(), 'utf8')
+  }
   try {
     git('init', '-q')
     git('config', 'user.email', 'fixture@example.test')
@@ -67,13 +72,18 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
       const reportResponse = await started
       expect(reportResponse.ok()).toBeTruthy()
       const { data: { job } } = await reportResponse.json()
-      const riskReport = page.locator('section').filter({ has: page.getByRole('heading', { name: '变更风险报告' }) })
+      const riskReport = page.getByRole('region', { name: '变更风险报告', exact: true })
       await expect(riskReport.getByText('风险等级 高')).toBeVisible({ timeout: 25_000 })
       await expect(riskReport.getByRole('heading', { name: /返回值契约变化/ })).toHaveCount(1)
       const firstFinding = riskReport.getByRole('article').filter({ hasText: '返回值契约变化' })
       await expect(firstFinding.getByText('service.py:3', { exact: true })).toBeVisible()
       await expect(firstFinding.getByText('return 42', { exact: true })).toBeVisible()
       await expect(firstFinding.getByText(/功能缺陷、安全风险、性能问题、代码质量/)).toBeVisible()
+      const singleFile = `change-risk-report-${job}.md`
+      const single = await downloadMarkdown(riskReport.getByRole('button', { name: '导出报告' }), singleFile)
+      for (const value of [name, base, target, '整体风险等级** 高', '旧调用方依赖返回值 42。', 'service.py:3', '        return 42']) {
+        expect(single).toContain(value)
+      }
 
       await writeFile(join(repo, 'service.py'), '\n\nclass Service:\n    def answer(self):\n        return 43\n')
       git('commit', '-qam', 'follow-up fixture')
@@ -124,6 +134,7 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
       const saved = history.getByRole('article').filter({ hasText: '返回值契约变化' })
       await expect(saved.getByText('return 42', { exact: true })).toBeVisible()
       await expect(saved.getByText('service.py:3', { exact: true })).toBeVisible()
+      expect(await downloadMarkdown(history.getByRole('button', { name: '导出报告' }), singleFile)).toBe(single)
 
       await row.getByRole('checkbox').check()
       await history.getByLabel('历史基准提交').fill(target.slice(0, 8))
@@ -147,9 +158,19 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
       await expect(changed.getByText(/判断依据：兼容路径需要核对返回值 43/)).toBeVisible()
       await expect(changed.getByText('service.py:3', { exact: true })).toBeVisible()
       await expect(changed.getByText('service.py:5', { exact: true })).toBeVisible()
+      const comparisonFile = await downloadMarkdown(comparison.getByRole('button', { name: '导出对比结果' }),
+        new RegExp(`^change-risk-comparison-${job}-[a-f0-9]{32}\\.md$`))
+      for (const value of [name, base, target, followUp, '新增问题（1）', '消失问题（1）',
+        '返回值契约变化 · 高 → 中', '旧调用方依赖返回值 42。', '兼容路径需要核对返回值 43。',
+        'service.py:3', 'service.py:5', '        return 42', '        return 43']) {
+        expect(comparisonFile).toContain(value)
+      }
       await history.getByRole('button', { name: '交换顺序' }).click()
       await history.getByRole('button', { name: '对比报告', exact: true }).click()
       await expect(comparison.getByText('返回值契约变化 · 中 → 高', { exact: true })).toBeVisible()
+      const swapped = await downloadMarkdown(comparison.getByRole('button', { name: '导出对比结果' }),
+        new RegExp(`^change-risk-comparison-[a-f0-9]{32}-${job}\\.md$`))
+      expect(swapped).toContain('返回值契约变化 · 中 → 高')
 
       await history.getByLabel('历史仓库').fill(name + '-other')
       await searchHistory()

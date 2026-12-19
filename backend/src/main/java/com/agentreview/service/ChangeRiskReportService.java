@@ -105,15 +105,26 @@ public class ChangeRiskReportService {
         if (!baseline.summary().repository().equals(comparison.summary().repository())) {
             throw new BizException(ErrorCode.PARAM_INVALID, "请选择同一仓库的两份报告");
         }
-        if (!comparable(baseline) || !comparable(comparison)) {
-            throw new BizException(ErrorCode.ILLEGAL_STATE, "仅可对比已完成且包含分析结果的报告");
-        }
+        requireComplete(baseline);
+        requireComplete(comparison);
         return ChangeRiskReportComparison.between(baseline, comparison);
     }
 
-    private static boolean comparable(Detail detail) {
-        return "DONE".equals(detail.summary().status()) && detail.report() != null
-                && detail.report().path("findings").isArray();
+    public String exportReport(long owner, String id) {
+        Detail detail = detail(owner, id);
+        requireComplete(detail);
+        return ChangeRiskReportMarkdown.report(detail);
+    }
+
+    public String exportComparison(long owner, String baselineId, String comparisonId) {
+        return ChangeRiskReportMarkdown.comparison(compareReports(owner, baselineId, comparisonId));
+    }
+
+    private static void requireComplete(Detail detail) {
+        if (!"DONE".equals(detail.summary().status()) || detail.report() == null
+                || !detail.report().path("findings").isArray()) {
+            throw new BizException(ErrorCode.ILLEGAL_STATE, "请选择已完成且包含分析结果的报告");
+        }
     }
 
     @Scheduled(fixedDelay = 2000)

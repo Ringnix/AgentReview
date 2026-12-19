@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { api } from '../api'
 import { changeRisks as risks } from '../labels'
+import ChangeRiskExportButton from './ChangeRiskExportButton.vue'
 import ChangeRiskReportComparison from './ChangeRiskReportComparison.vue'
 import ChangeRiskReportDetails from './ChangeRiskReportDetails.vue'
 
@@ -202,7 +203,10 @@ watch(() => props.revision, () => load(page.value))
       <p v-if="detailBusy" role="status">正在读取报告…</p>
       <p v-if="detailError" class="error-text" role="alert">{{ detailError }}</p>
       <template v-if="detail">
-        <h3>{{ detail.repository }} · 历史报告</h3>
+        <div class="history-detail-heading">
+          <h3>{{ detail.repository }} · 历史报告</h3>
+          <ChangeRiskExportButton v-if="detail.report && detail.status === 'DONE'" :key="detail.id" :report-id="detail.id" />
+        </div>
         <p class="history-versions">基准 <code>{{ detail.base }}</code> → 目标 <code>{{ detail.target }}</code></p>
         <ChangeRiskReportDetails v-if="detail.report" :report="detail.report" />
         <p v-else>{{ detail.message || statusLabels[detail.status] }}</p>
@@ -223,6 +227,7 @@ watch(() => props.revision, () => load(page.value))
 .history-selection { display: grid; gap: 8px; min-width: 0; }
 .history-selection ul { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
 .history-detail { display: grid; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px; min-width: 0; }
+.history-detail-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .history-detail > button { justify-self: start; }
 .history-versions { overflow-wrap: anywhere; }
 </style>

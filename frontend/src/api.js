@@ -41,10 +41,27 @@ export async function downloadReport(taskId) {
   const response = await client.get(`/reports/${taskId}/export`, {
     params: { format: 'md' }, responseType: 'blob',
   })
-  const url = URL.createObjectURL(response.data)
+  saveDownload(response.data, `review-${taskId}.md`)
+}
+
+export async function downloadChangeRiskReport(reportId, comparisonId) {
+  const route = '/change-impact/reports'
+  if (comparisonId) {
+    const response = await client.post(`${route}/compare/export`, {
+      baselineId: reportId, comparisonId,
+    }, { responseType: 'blob' })
+    saveDownload(response.data, `change-risk-comparison-${reportId}-${comparisonId}.md`)
+  } else {
+    const response = await client.get(`${route}/${reportId}/export`, { responseType: 'blob' })
+    saveDownload(response.data, `change-risk-report-${reportId}.md`)
+  }
+}
+
+function saveDownload(blob, filename) {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `review-${taskId}.md`
+  link.download = filename
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

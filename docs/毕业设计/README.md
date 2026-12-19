@@ -47,6 +47,8 @@ Java 提供已认证的 `POST /api/change-impact/import`、`/compare`、`/lines`
 | `GET /api/change-impact/reports` | 可选查询参数 `repository`、`base`、`target`、`page`，页码从 1 开始 | `items` 和 `hasMore`，按创建时间倒序，每页 20 条 |
 | `GET /api/change-impact/reports/{id}` | 报告任务编号 | 与状态接口相同的报告详情 |
 | `POST /api/change-impact/reports/compare` | `baselineId`、`comparisonId` | 两份报告的元数据和覆盖范围，以及 `added`、`disappeared`、`riskChanges`、`unchanged` 和 `uncertain` |
+| `GET /api/change-impact/reports/{id}/export` | 已完成的报告编号 | UTF-8 Markdown 附件 |
+| `POST /api/change-impact/reports/compare/export` | `baselineId`、`comparisonId` | 按所选方向生成的 UTF-8 Markdown 附件 |
 
 元数据包括 `id`、`repository`、`base`、`target`、`status`、`risk`、`createdAt` 和 `finishedAt`。详情附带 `report` 和 `message`。状态接口和详情接口对不存在或属于其他账号的任务统一返回 404。列表只返回元数据。
 
@@ -59,6 +61,12 @@ Liquibase 迁移 017 自动创建 `change_risk_report`。Java 先保存任务标
 报告必须属于当前账号且编号不同。接口在报告缺失或不归当前账号时返回 404，在报告来自不同仓库或两次选择同一编号时返回 400，在报告未完成时返回 422。风险变化项分别以 `before` 和 `after` 返回原始发现，便于复查。
 
 问题先按规范化标题及证据锚点分组。锚点由文件路径与声明类型和名称组成，缺少声明时使用文件路径与源码片段。组内优先配对双方均唯一的相同源码片段，余下双方各只有一项时按同一锚点配对。提交哈希和行号用于复核源码，避免把代码行移动直接计为新增和消失。无法唯一对应的同名发现进入「待确认匹配」。标题改写、文件移动和证据锚点变化可能使同一实际问题无法配对。界面同时展示报告的取样范围和分析失败维度，方便判断消失是由修复还是检出差异造成。
+
+### 导出
+
+生成成功后或打开历史详情后，点击「导出报告」。完成两份报告的对比后，点击「导出对比结果」。两个入口均下载 `.md` 文件，保留仓库、报告编号、完整提交哈希、风险等级、判断依据及源码原文。源码证据包含所属提交、路径、行号和可用的声明信息。对比附件保留基准和对比方向，分别列出新增、消失、风险变化及待确认匹配，风险等级未变项按数量统计。
+
+导出沿用历史报告的账号归属、已完成状态和同仓库校验，内容直接来自已保存的报告。源仓库移除后仍可导出。后端以 `text/markdown; charset=UTF-8` 返回附件，并禁止缓存响应。
 
 ### 联调与测试
 
@@ -77,6 +85,8 @@ Liquibase 迁移 017 自动创建 `change_risk_report`。Java 先保存任务标
 历史报告扩展的 Java 回归通过 209 项，Python 通过 82 项、跳过 3 项，Edge 通过 6 项、跳过 1 项。浏览器专项覆盖完整仓库名称、提交前缀、空结果、跨账号隔离和源仓库移除后的报告读取。另用独立数据库验证了重启流程，Python 停止期间和恢复后均能通过 Edge 打开两次生成的历史报告并核对源码行。Maven 打包和 Vite 生产构建通过。生成环节使用本地模拟模型。
 
 报告对比扩展的 Java 回归通过 212 项，Python 通过 82 项、跳过 3 项，Edge 通过 6 项、跳过 1 项。浏览器专项使用三个 Git 提交与本地模拟模型生成两份报告，移除临时仓库后跨筛选选中两份报告，对照核验新增、消失、源码从第 3 行移到第 5 行的风险变化及其双方依据，并验证交换顺序。Java 用例覆盖同仓库和账号限制、未完成报告，以及同名问题无法唯一对应的情况。首轮两项上传测试遇到旧存储目录中的文件，换用独立数据库和存储目录复跑后通过。Maven 打包和 Vite 生产构建通过。
+
+报告导出扩展的 Java 回归通过 214 项，Python 通过 82 项、跳过 3 项，Edge 通过 6 项、跳过 1 项。浏览器读取了实际下载的 Markdown，确认生成页与历史详情导出的同一报告内容一致，移除临时仓库后仍可导出，并核对了交换顺序前后的风险变化、完整提交哈希、双方判断依据及源码缩进。后端测试验证附件编码、账号与仓库边界，以及含反引号和标签的源码仍在代码块内。Maven 打包和 Vite 生产构建通过。报告生成使用本地模拟模型。
 
 从 ai-service 目录运行：`python -m experiments.change_snapshot .. HEAD~1 HEAD --impact --max-depth 2`。
 

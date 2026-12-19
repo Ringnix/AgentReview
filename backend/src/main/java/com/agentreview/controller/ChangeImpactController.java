@@ -16,8 +16,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +38,7 @@ public class ChangeImpactController {
 
     private static final String COMMIT_ID = "(?:[0-9a-f]{40}|[0-9a-f]{64})";
     private static final String JOB_ID = "[0-9a-f]{32}";
+    private static final MediaType MARKDOWN = new MediaType("text", "markdown", StandardCharsets.UTF_8);
     private final AiServiceClient client;
     private final ChangeRiskReportService reports;
 
@@ -76,9 +83,7 @@ public class ChangeImpactController {
     @GetMapping("/reports/{id}")
     public Result<ChangeRiskReportService.Detail> historyDetail(@CurrentUser LoginUser user,
                                                                 @PathVariable String id) {
-        if (!id.matches(JOB_ID)) {
-            throw new BizException(ErrorCode.REPORT_NOT_FOUND, "变更报告不存在");
-        }
+        validateReportId(id);
         return Result.ok(reports.detail(user.userId(), id));
     }
 
@@ -86,6 +91,33 @@ public class ChangeImpactController {
     public Result<ChangeRiskReportComparison> compareReports(@CurrentUser LoginUser user,
                                                             @RequestBody @Valid ReportComparison query) {
         return Result.ok(reports.compareReports(user.userId(), query.baselineId(), query.comparisonId()));
+    }
+
+    @GetMapping("/reports/{id}/export")
+    public ResponseEntity<byte[]> exportReport(@CurrentUser LoginUser user, @PathVariable String id) {
+        validateReportId(id);
+        return markdown("change-risk-report-" + id + ".md", reports.exportReport(user.userId(), id));
+    }
+
+    @PostMapping("/reports/compare/export")
+    public ResponseEntity<byte[]> exportComparison(@CurrentUser LoginUser user,
+                                                    @RequestBody @Valid ReportComparison query) {
+        String filename = "change-risk-comparison-" + query.baselineId() + "-" + query.comparisonId() + ".md";
+        return markdown(filename, reports.exportComparison(user.userId(), query.baselineId(), query.comparisonId()));
+    }
+
+    private static ResponseEntity<byte[]> markdown(String filename, String body) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .contentType(MARKDOWN)
+                .body(body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void validateReportId(String id) {
+        if (!id.matches(JOB_ID)) {
+            throw new BizException(ErrorCode.REPORT_NOT_FOUND, "变更报告不存在");
+        }
     }
 
     private static String nonblank(String value) {
