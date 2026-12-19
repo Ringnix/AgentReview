@@ -13,6 +13,7 @@ from loguru import logger
 from pydantic import BaseModel, Field, SecretStr
 
 from app.config import Settings
+from app.change_report import ChangeReportJobs
 from app.git_changes import change_snapshot, changed_lines, git, impact_snapshot
 from app.models import HealthResponse, ReviewRequest, SubmitResponse, TaskStatus
 from app.orchestrator import Orchestrator, TaskStore
@@ -22,6 +23,7 @@ router = APIRouter(prefix="/internal")
 _settings: Settings | None = None
 _store: TaskStore | None = None
 _orchestrator: Orchestrator | None = None
+_change_reports = ChangeReportJobs()
 
 
 def configure(settings: Settings, store: TaskStore, orchestrator: Orchestrator) -> None:
@@ -51,6 +53,16 @@ class ComparisonRequest(RepositoryRequest):
 
 class FileChangeRequest(ComparisonRequest):
     index: int = Field(ge=0, lt=500)
+
+
+class ChangeReportRequest(ComparisonRequest):
+    owner: int = Field(gt=0)
+    review_model: str = Field(min_length=1, max_length=140)
+
+
+class ChangeReportStatusRequest(BaseModel):
+    owner: int = Field(gt=0)
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
 def _local_repository(name: str, secret: str | None) -> Path:
@@ -111,6 +123,32 @@ def compare_file(request: FileChangeRequest, x_shared_secret: str | None = Heade
         return changed_lines(repo, _comparison(repo, request), request.index)
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:
         raise HTTPException(422, "无法读取所选文件的版本差异") from error
+
+
+@router.post("/change-impact/report")
+def start_change_report(request: ChangeReportRequest, background: BackgroundTasks,
+                        x_shared_secret: str | None = Header(default=None),
+                        x_review_api_key: str | None = Header(default=None)) -> dict:
+    repo = _local_repository(request.repository, x_shared_secret)
+    if _orchestrator is None:
+        raise HTTPException(503, "服务未就绪")
+    job = _change_reports.start(request.owner)
+    if job is None:
+        raise HTTPException(429, "当前有变更报告正在分析，请稍后重试")
+    background.add_task(
+        _change_reports.run, job, request.owner, repo, request.base, request.target,
+        request.review_model, SecretStr(x_review_api_key) if x_review_api_key else None, _orchestrator,
+    )
+    return {"job": job}
+
+
+@router.post("/change-impact/report-status")
+def change_report_status(request: ChangeReportStatusRequest, x_shared_secret: str | None = Header(default=None)) -> dict:
+    _verify(x_shared_secret)
+    job = _change_reports.get(request.owner, request.job)
+    if job is None:
+        raise HTTPException(404, "变更报告不存在或已过期")
+    return job
 
 
 @router.get("/health", response_model=HealthResponse)

@@ -61,6 +61,27 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
     await recommendations.getByRole('listitem').filter({ hasText: 'test_obsolete.py' })
       .getByRole('button', { name: '查看起点差异' }).click()
     await expect(page.getByRole('row', { name: /2.*return 10.*removed/ })).toBeVisible()
+    if (process.env.AGENTREVIEW_TEST_CHANGE_REPORT === '1') {
+      const started = page.waitForResponse(response => new URL(response.url()).pathname === '/api/change-impact/report')
+      await page.getByRole('button', { name: '生成风险报告' }).click()
+      const reportResponse = await started
+      expect(reportResponse.ok()).toBeTruthy()
+      const { data: { job } } = await reportResponse.json()
+      const riskReport = page.locator('section').filter({ has: page.getByRole('heading', { name: '变更风险报告' }) })
+      await expect(riskReport.getByText('风险等级 高')).toBeVisible({ timeout: 25_000 })
+      await expect(riskReport.getByRole('heading', { name: /返回值契约变化/ })).toHaveCount(1)
+      await expect(riskReport.getByText('service.py:3', { exact: true })).toBeVisible()
+      await expect(riskReport.getByText('return 42', { exact: true })).toBeVisible()
+      await expect(riskReport.getByText(/功能缺陷、安全风险、性能问题、代码质量/)).toBeVisible()
+
+      const other = { ...credentials, username: `t${randomUUID().replaceAll('-', '').slice(0, 12)}` }
+      expect((await request.post('/api/auth/register', { data: other })).ok()).toBeTruthy()
+      const { data: otherLogin } = await (await request.post('/api/auth/login', { data: other })).json()
+      const forbidden = await request.post('/api/change-impact/report-status', {
+        headers: { Authorization: `Bearer ${otherLogin.token}` }, data: { job },
+      })
+      expect(forbidden.status()).toBe(404)
+    }
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

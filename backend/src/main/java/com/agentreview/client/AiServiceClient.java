@@ -99,9 +99,16 @@ public class AiServiceClient {
     }
 
     public JsonNode changeImpact(String operation, Object request) {
+        return changeImpact(operation, request, null);
+    }
+
+    public JsonNode changeImpact(String operation, Object request, String apiKey) {
         try {
             JsonNode response = restClient.post()
                     .uri("/internal/change-impact/{operation}", operation)
+                    .headers(headers -> {
+                        if (apiKey != null) headers.set("X-Review-Api-Key", apiKey);
+                    })
                     .body(request)
                     .retrieve()
                     .body(JsonNode.class);
@@ -109,6 +116,12 @@ public class AiServiceClient {
                 return response;
             }
         } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == 404) {
+                throw new BizException(ErrorCode.REPORT_NOT_FOUND, "变更报告不存在或已过期");
+            }
+            if (error.getStatusCode().value() == 429) {
+                throw new BizException(ErrorCode.TOO_MANY_REQUESTS, "当前有变更报告正在分析，请稍后重试");
+            }
             if (error.getStatusCode().value() == 422) {
                 JsonNode body = error.getResponseBodyAs(JsonNode.class);
                 String detail = body == null ? null : body.path("detail").textValue();

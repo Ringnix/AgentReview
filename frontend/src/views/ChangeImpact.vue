@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, ref, shallowRef } from 'vue'
 import { api } from '../api'
+import ChangeRiskReport from '../components/ChangeRiskReport.vue'
 
 const repositoryName = ref('')
 const imported = shallowRef(null)
@@ -119,6 +120,8 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
     </section>
     <template v-if="result">
+      <ChangeRiskReport v-if="result.changes.length" :repository="imported.repository"
+        :base="result.base_commit" :target="result.target_commit" />
       <section class="panel impact-panel">
         <h2>变更文件 <span class="muted">（{{ result.changes.length }}）</span></h2>
         <p v-if="!result.changes.length">两个提交的文件内容一致。</p>

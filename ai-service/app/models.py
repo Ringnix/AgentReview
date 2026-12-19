@@ -70,6 +70,7 @@ class ReviewRequest(BaseModel):
     previous_findings: list[PreviousFinding] = Field(default_factory=list)
     _project: object | None = PrivateAttr(default=None)
     _api_key: SecretStr | None = PrivateAttr(default=None)
+    _change_packet: object | None = PrivateAttr(default=None)
 
 
 class AgentResult(BaseModel):
