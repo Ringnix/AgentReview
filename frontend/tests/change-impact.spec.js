@@ -46,8 +46,8 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
     await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '变更影响' }).click()
     await page.getByLabel('仓库目录名').fill(name)
     await page.getByRole('button', { name: '导入仓库' }).click()
-    await page.getByLabel('基准提交').selectOption(base)
-    await page.getByLabel('目标提交').selectOption(target)
+    await page.getByRole('combobox', { name: '基准提交' }).selectOption(base)
+    await page.getByRole('combobox', { name: '目标提交' }).selectOption(target)
     await page.getByRole('button', { name: '分析变更' }).click()
     const recommendations = page.locator('section').filter({ has: page.getByRole('heading', { name: '推荐测试' }) })
     await expect(recommendations.getByText('client.py:2', { exact: true })).toHaveCount(2)
@@ -81,6 +81,45 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
         headers: { Authorization: `Bearer ${otherLogin.token}` }, data: { job },
       })
       expect(forbidden.status()).toBe(404)
+      const otherHeaders = { Authorization: `Bearer ${otherLogin.token}` }
+      const privateReport = await request.get(`/api/change-impact/reports/${job}`, { headers: otherHeaders })
+      expect(privateReport.status()).toBe(404)
+      const privateHistory = await request.get('/api/change-impact/reports', {
+        headers: otherHeaders, params: { repository: name, base, target },
+      })
+      expect(privateHistory.ok()).toBeTruthy()
+      expect((await privateHistory.json()).data.items).toEqual([])
+
+      // History is a saved snapshot and remains available without the original repository.
+      await rm(repo, { recursive: true, force: true })
+      await page.reload()
+      const history = page.getByRole('region', { name: '变更风险报告历史' })
+      const searchHistory = async () => {
+        const listing = page.waitForResponse(response => {
+          const url = new URL(response.url())
+          return url.pathname === '/api/change-impact/reports' && url.searchParams.has('repository')
+        })
+        await history.getByRole('button', { name: '查询历史' }).click()
+        expect((await listing).ok()).toBeTruthy()
+      }
+      await history.getByLabel('历史仓库').fill(name)
+      await history.getByLabel('历史基准提交').fill(base.slice(0, 8).toUpperCase())
+      await history.getByLabel('历史目标提交').fill(target.slice(0, 8))
+      await searchHistory()
+      const row = history.getByRole('row').filter({ hasText: name })
+      await expect(row).toHaveCount(1)
+      await expect(row.getByText('高', { exact: true })).toBeVisible()
+      await row.getByRole('button', { name: '查看报告' }).click()
+      await expect(history.getByText('return 42', { exact: true })).toBeVisible()
+      await expect(history.getByText('service.py:3', { exact: true })).toBeVisible()
+
+      await history.getByLabel('历史仓库').fill(name + '-other')
+      await searchHistory()
+      await expect(history.getByText('没有符合条件的历史报告。')).toBeVisible()
+      await history.getByLabel('历史仓库').fill(name)
+      await history.getByLabel('历史目标提交').fill(base)
+      await searchHistory()
+      await expect(history.getByText('没有符合条件的历史报告。')).toBeVisible()
     }
   } finally {
     await rm(repo, { recursive: true, force: true })

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 from threading import Lock
-from uuid import uuid4
 
 from loguru import logger
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -147,22 +146,21 @@ def summarize(packet: ChangePacket, status: TaskStatus) -> dict:
 
 
 class ChangeReportJobs:
-    """Bounded, account-scoped report jobs. Completed results are kept in memory."""
+    """Bounded handoff of report results to the backend."""
 
     def __init__(self):
         self._lock = Lock()
         self._jobs: dict[str, tuple[int, dict]] = {}
 
-    def start(self, owner: int) -> str | None:
+    def start(self, owner: int, key: str) -> bool:
         with self._lock:
-            if sum(job["status"] == "RUNNING" for _, job in self._jobs.values()) >= MAX_RUNNING:
-                return None
+            if key in self._jobs or sum(job["status"] == "RUNNING" for _, job in self._jobs.values()) >= MAX_RUNNING:
+                return False
             if len(self._jobs) >= MAX_JOBS:
                 oldest = next(key for key, (_, job) in self._jobs.items() if job["status"] != "RUNNING")
                 del self._jobs[oldest]
-            key = uuid4().hex
             self._jobs[key] = (owner, {"status": "RUNNING"})
-            return key
+            return True
 
     def get(self, owner: int, key: str) -> dict | None:
         with self._lock:

@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 017-create-change-risk-report
+      author: agentreview
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE change_risk_report (
+                id CHAR(32) PRIMARY KEY,
+                owner_id BIGINT NOT NULL,
+                repository VARCHAR(160) COLLATE utf8mb4_bin NOT NULL,
+                base_commit VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                target_commit VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+                status VARCHAR(12) NOT NULL,
+                risk VARCHAR(16),
+                report_json JSON,
+                message VARCHAR(256),
+                created_at DATETIME(6) NOT NULL,
+                finished_at DATETIME(6),
+                INDEX idx_change_report_owner (owner_id, created_at, id),
+                INDEX idx_change_report_repository (owner_id, repository, created_at, id),
+                INDEX idx_change_report_running (status, created_at, id)
+              ) DEFAULT CHARACTER SET utf8mb4

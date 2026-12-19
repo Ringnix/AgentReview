@@ -57,6 +57,7 @@ class FileChangeRequest(ComparisonRequest):
 
 class ChangeReportRequest(ComparisonRequest):
     owner: int = Field(gt=0)
+    job: str = Field(pattern=r"^[0-9a-f]{32}$")
     review_model: str = Field(min_length=1, max_length=140)
 
 
@@ -132,14 +133,13 @@ def start_change_report(request: ChangeReportRequest, background: BackgroundTask
     repo = _local_repository(request.repository, x_shared_secret)
     if _orchestrator is None:
         raise HTTPException(503, "服务未就绪")
-    job = _change_reports.start(request.owner)
-    if job is None:
+    if not _change_reports.start(request.owner, request.job):
         raise HTTPException(429, "当前有变更报告正在分析，请稍后重试")
     background.add_task(
-        _change_reports.run, job, request.owner, repo, request.base, request.target,
+        _change_reports.run, request.job, request.owner, repo, request.base, request.target,
         request.review_model, SecretStr(x_review_api_key) if x_review_api_key else None, _orchestrator,
     )
-    return {"job": job}
+    return {"job": request.job}
 
 
 @router.post("/change-impact/report-status")

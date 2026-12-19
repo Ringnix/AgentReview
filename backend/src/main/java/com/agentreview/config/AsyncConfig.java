@@ -3,12 +3,14 @@ package com.agentreview.config;
 import java.util.concurrent.Executor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
  * 异步任务线程池。评审任务在此执行，禁止使用 new Thread。
  */
 @Configuration
+@EnableScheduling
 public class AsyncConfig {
 
     /** 评审任务线程池 Bean 名称。注意不能与 ReviewTaskExecutor 组件的默认 bean 名冲突。 */

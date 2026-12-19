@@ -47,8 +47,9 @@ def test_rejects_fabricated_evidence_and_limits_concurrent_jobs():
             ChangePacket({}, {}),
         )
     jobs = ChangeReportJobs()
-    first = jobs.start(10)
-    assert jobs.get(10, first) == {"status": "RUNNING"}
-    assert jobs.get(11, first) is None
-    assert jobs.start(11) is not None
-    assert jobs.start(12) is None
+    assert jobs.start(10, "first")
+    assert jobs.get(10, "first") == {"status": "RUNNING"}
+    assert jobs.get(11, "first") is None
+    assert not jobs.start(10, "first")
+    assert jobs.start(11, "second")
+    assert not jobs.start(12, "third")

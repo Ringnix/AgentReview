@@ -2,6 +2,7 @@
 import { nextTick, ref, shallowRef } from 'vue'
 import { api } from '../api'
 import ChangeRiskReport from '../components/ChangeRiskReport.vue'
+import ChangeRiskReportHistory from '../components/ChangeRiskReportHistory.vue'
 
 const repositoryName = ref('')
 const imported = shallowRef(null)
@@ -15,6 +16,7 @@ const diff = shallowRef(null)
 const diffError = ref('')
 const diffBusy = ref(false)
 const diffHeading = ref(null)
+const historyRevision = ref(0)
 let fileRequest = 0
 
 function clearComparison() {
@@ -94,7 +96,10 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
 
 <template>
   <div class="page-flow">
-    <header class="page-heading"><div><h1>变更影响</h1><p>比较两个 Git 提交，核对行级变更和反向依赖路径。</p></div></header>
+    <header class="page-heading">
+      <div><h1>变更影响</h1><p>比较两个 Git 提交，核对行级变更和反向依赖路径。</p></div>
+      <a class="button button-outline" href="#change-report-history">历史报告</a>
+    </header>
     <section class="panel impact-panel">
       <form class="impact-form" @submit.prevent="importRepository">
         <label>仓库目录名
@@ -119,9 +124,10 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
       <p v-if="busy" role="status">正在读取 Git 提交或分析变更…</p>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
     </section>
+    <ChangeRiskReport v-if="result?.changes.length" :repository="imported.repository"
+      :base="result.base_commit" :target="result.target_commit" @settled="historyRevision++" />
+    <ChangeRiskReportHistory :revision="historyRevision" />
     <template v-if="result">
-      <ChangeRiskReport v-if="result.changes.length" :repository="imported.repository"
-        :base="result.base_commit" :target="result.target_commit" />
       <section class="panel impact-panel">
         <h2>变更文件 <span class="muted">（{{ result.changes.length }}）</span></h2>
         <p v-if="!result.changes.length">两个提交的文件内容一致。</p>
