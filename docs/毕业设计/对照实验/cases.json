@@ -1,0 +1,74 @@
+{
+  "repositories": {
+    "click": {
+      "url": "https://github.com/pallets/click.git",
+      "language": "python",
+      "extension": ".py",
+      "production": ["src/click/"],
+      "test_pattern": "^tests/(?:[^/]+/)*test_[^/]+\\.py$"
+    },
+    "superstruct": {
+      "url": "https://github.com/ianstormtaylor/superstruct.git",
+      "language": "typescript",
+      "extension": ".ts",
+      "production": ["src/"],
+      "test_pattern": "^test/(?:(?:api|typings)/[^/]+\\.ts|(?:[^/]+/)*[^/]+\\.test\\.ts)$"
+    }
+  },
+  "cases": [
+    {
+      "id": "click-help-option",
+      "repository": "click",
+      "base": "0bf333e1b77b4ae0e85d387531b38930fc657f12",
+      "target": "0b7a9acc63dac907088de7d9238f7f4b2afe02ea",
+      "seed": "src/click/decorators.py",
+      "truth": {"files": ["src/click/__init__.py", "src/click/core.py"], "tests": ["tests/test_options.py"]},
+      "note": "帮助选项定制涉及装饰器、公共入口和核心选项处理"
+    },
+    {
+      "id": "click-test-runner-flush",
+      "repository": "click",
+      "base": "b7cf06970e40a3144eb963ff34ed7c38934afb40",
+      "target": "f3a4363d1e8383df496adb31f2a6ed037f85380c",
+      "seed": "src/click/testing.py",
+      "truth": {"files": [], "tests": ["tests/test_testing.py"]},
+      "note": "命令调用结束时刷新错误流"
+    },
+    {
+      "id": "click-winconsole-typing",
+      "repository": "click",
+      "base": "b88c4841ad53247e9ca6f9fd39d510e99d6c18f7",
+      "target": "6fec395ea5c63db0a38c768c8c2d7d0c40ae1de4",
+      "seed": "src/click/_winconsole.py",
+      "truth": {"files": [], "tests": []},
+      "note": "局部类型检查修正，无合格共改项"
+    },
+    {
+      "id": "superstruct-union-mask",
+      "repository": "superstruct",
+      "base": "88563ad3abb818ee4d129e2d4af3c75f5ef56462",
+      "target": "82322690d23469931860ee0f9c34ce497070d1af",
+      "seed": "src/structs/types.ts",
+      "truth": {"files": ["src/struct.ts", "src/utils.ts"], "tests": ["test/api/mask.test.ts"]},
+      "note": "联合类型遮蔽涉及验证流程与测试"
+    },
+    {
+      "id": "superstruct-optional-coercion",
+      "repository": "superstruct",
+      "base": "4e47358dca0ae0a9b097a2ec8c56865a3eaf5f4b",
+      "target": "f619f226c8b92138a389de467bd30c2d1910d7e8",
+      "seed": "src/utils.ts",
+      "truth": {"files": [], "tests": ["test/api/create.ts"]},
+      "note": "调整可选字段的转换行为"
+    },
+    {
+      "id": "superstruct-symbol-display",
+      "repository": "superstruct",
+      "base": "fe7e79779573c6619265013919f913e7c6c2138c",
+      "target": "37b34f20cd245ae172c46e1a9ce5b1393be8dcfb",
+      "seed": "src/utils.ts",
+      "truth": {"files": [], "tests": []},
+      "note": "Symbol 字符串化局部修正，无合格共改项"
+    }
+  ]
+}

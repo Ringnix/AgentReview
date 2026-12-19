@@ -1,0 +1,1539 @@
+{
+  "model": "glm-4-flash",
+  "seed": 20261219,
+  "input_token_limit": 4096,
+  "output_token_limit": 256,
+  "predictions_per_kind": 5,
+  "chat_token_reserve": 128,
+  "python": "3.13.14",
+  "started_at_utc": "2026-12-19T15:14:33.073514+00:00",
+  "cases_digest": "d216a5bde348c59734e9dfaffa0c256654ccc6025c094c9a89eb9eec2693a106",
+  "prepare_seconds": {
+    "click-help-option": 0.2641,
+    "click-test-runner-flush": 0.2184,
+    "click-winconsole-typing": 0.2515,
+    "superstruct-union-mask": 0.2302,
+    "superstruct-optional-coercion": 0.3083,
+    "superstruct-symbol-display": 0.2401
+  },
+  "trials": [
+    {
+      "case": "click-test-runner-flush",
+      "repository": "click",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/click/__init__.py",
+        "src/click/_compat.py",
+        "src/click/_termui_impl.py",
+        "src/click/_textwrap.py",
+        "src/click/_winconsole.py",
+        "src/click/core.py",
+        "src/click/decorators.py",
+        "src/click/exceptions.py",
+        "src/click/formatting.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/termui.py",
+        "src/click/types.py"
+      ],
+      "context_candidates": 15,
+      "prompt_digest": "289541bb5c1fa3c1506c32d76aa45a93c7272fe42277a75ae5365df8e11bb531",
+      "tokenizer_tokens": 3851,
+      "prompt_tokens": 3903,
+      "completion_tokens": 46,
+      "total_tokens": 3949,
+      "cached_tokens": null,
+      "selection_seconds": 0.0002,
+      "budget_seconds": 1.726,
+      "inference_seconds": 2.8216,
+      "elapsed_seconds": 4.5478,
+      "scores": {
+        "files": {
+          "ids": [
+            6,
+            9,
+            12,
+            13,
+            16
+          ],
+          "predicted": [
+            "src/click/core.py",
+            "src/click/formatting.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py",
+            "src/click/utils.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            17,
+            19,
+            20,
+            21,
+            34
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_testing.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "click-test-runner-flush",
+      "repository": "click",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "417d15cab382a5417dc1692ef78bb6d1d9d75df22c680dda5277c70cd9967b41",
+      "tokenizer_tokens": 484,
+      "prompt_tokens": 536,
+      "completion_tokens": 46,
+      "total_tokens": 582,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2482,
+      "inference_seconds": 1.4206,
+      "elapsed_seconds": 1.6688,
+      "scores": {
+        "files": {
+          "ids": [
+            6,
+            12,
+            13,
+            15,
+            16
+          ],
+          "predicted": [
+            "src/click/core.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py",
+            "src/click/types.py",
+            "src/click/utils.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            17,
+            19,
+            20,
+            21,
+            34
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_testing.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "click-test-runner-flush",
+      "repository": "click",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "tests/test_testing.py"
+      ],
+      "context_candidates": 1,
+      "prompt_digest": "4952aed9a734aa0dbca30e0e4983258447e1b0d69b2ca4bdea20b600e2a73920",
+      "tokenizer_tokens": 673,
+      "prompt_tokens": 725,
+      "completion_tokens": 46,
+      "total_tokens": 771,
+      "cached_tokens": null,
+      "selection_seconds": 0.2075,
+      "budget_seconds": 0.2387,
+      "inference_seconds": 1.9695,
+      "elapsed_seconds": 2.4156,
+      "scores": {
+        "files": {
+          "ids": [
+            6,
+            12,
+            13,
+            16,
+            34
+          ],
+          "predicted": [
+            "src/click/core.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py",
+            "src/click/utils.py"
+          ],
+          "invalid": 1,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            17,
+            19,
+            20,
+            21,
+            34
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_testing.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "click-help-option",
+      "repository": "click",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "tests/test_context.py"
+      ],
+      "context_candidates": 1,
+      "prompt_digest": "343a9b954d8d9e6a1301f7dcd4ff295ae9256b7a13d16e6fce37a824e9653c9a",
+      "tokenizer_tokens": 1139,
+      "prompt_tokens": 1191,
+      "completion_tokens": 46,
+      "total_tokens": 1237,
+      "cached_tokens": null,
+      "selection_seconds": 0.1249,
+      "budget_seconds": 0.2233,
+      "inference_seconds": 1.9093,
+      "elapsed_seconds": 2.2575,
+      "scores": {
+        "files": {
+          "ids": [
+            6,
+            8,
+            9,
+            11,
+            12
+          ],
+          "predicted": [
+            "src/click/core.py",
+            "src/click/exceptions.py",
+            "src/click/formatting.py",
+            "src/click/parser.py",
+            "src/click/shell_completion.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            17,
+            20,
+            21,
+            22,
+            24
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_compat.py",
+            "tests/test_custom_classes.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "click-help-option",
+      "repository": "click",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/click/__init__.py",
+        "src/click/_compat.py",
+        "src/click/_termui_impl.py",
+        "src/click/_textwrap.py",
+        "src/click/_winconsole.py",
+        "src/click/core.py",
+        "src/click/exceptions.py",
+        "src/click/formatting.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/termui.py"
+      ],
+      "context_candidates": 15,
+      "prompt_digest": "b6826cbaf6e27df9ad1ee04f13afee488d78947cf5e910ecb7b3c314686b1e69",
+      "tokenizer_tokens": 3905,
+      "prompt_tokens": 3957,
+      "completion_tokens": 46,
+      "total_tokens": 4003,
+      "cached_tokens": null,
+      "selection_seconds": 0.0004,
+      "budget_seconds": 1.8385,
+      "inference_seconds": 2.2217,
+      "elapsed_seconds": 4.0605,
+      "scores": {
+        "files": {
+          "ids": [
+            6,
+            8,
+            9,
+            10,
+            11
+          ],
+          "predicted": [
+            "src/click/core.py",
+            "src/click/exceptions.py",
+            "src/click/formatting.py",
+            "src/click/globals.py",
+            "src/click/parser.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            17,
+            20,
+            21,
+            22,
+            24
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_compat.py",
+            "tests/test_custom_classes.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "click-help-option",
+      "repository": "click",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "33d5e9e6dd029a2c5de2d7aaee3e09f936128e74c1877341b27f45ff5a16334e",
+      "tokenizer_tokens": 972,
+      "prompt_tokens": 1024,
+      "completion_tokens": 46,
+      "total_tokens": 1070,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2601,
+      "inference_seconds": 1.5646,
+      "elapsed_seconds": 1.8247,
+      "scores": {
+        "files": {
+          "ids": [
+            6,
+            8,
+            9,
+            11,
+            12
+          ],
+          "predicted": [
+            "src/click/core.py",
+            "src/click/exceptions.py",
+            "src/click/formatting.py",
+            "src/click/parser.py",
+            "src/click/shell_completion.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            20,
+            21,
+            22,
+            24,
+            30
+          ],
+          "predicted": [
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_compat.py",
+            "tests/test_custom_classes.py",
+            "tests/test_options.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-union-mask",
+      "repository": "superstruct",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/structs/coercions.ts",
+        "src/structs/utilities.ts"
+      ],
+      "context_candidates": 2,
+      "prompt_digest": "77d64d5d2de50281a72033eb512da9625a6b045c28679894b2ffff15d2f4c3ca",
+      "tokenizer_tokens": 1548,
+      "prompt_tokens": 1600,
+      "completion_tokens": 46,
+      "total_tokens": 1646,
+      "cached_tokens": null,
+      "selection_seconds": 0.0689,
+      "budget_seconds": 0.2584,
+      "inference_seconds": 1.9002,
+      "elapsed_seconds": 2.2274,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            7,
+            8,
+            9
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/utilities.ts",
+            "src/utils.ts"
+          ],
+          "invalid": 1,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "predicted": [
+            "test/api/mask.test.ts",
+            "test/api/validate.test.ts",
+            "test/deprecated.test.ts",
+            "test/index.test.ts",
+            "test/typings/any.ts"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-union-mask",
+      "repository": "superstruct",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "eb5e92950f37d01c6af9cd293ff4d98a43449004c43fa1bc9d1313b9a787ecc1",
+      "tokenizer_tokens": 988,
+      "prompt_tokens": 1040,
+      "completion_tokens": 46,
+      "total_tokens": 1086,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2413,
+      "inference_seconds": 1.8937,
+      "elapsed_seconds": 2.1349,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            7,
+            8,
+            9
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/utilities.ts",
+            "src/utils.ts"
+          ],
+          "invalid": 1,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "predicted": [
+            "test/api/mask.test.ts",
+            "test/api/validate.test.ts",
+            "test/deprecated.test.ts",
+            "test/index.test.ts",
+            "test/typings/any.ts"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-union-mask",
+      "repository": "superstruct",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/structs/coercions.ts",
+        "src/structs/refinements.ts",
+        "src/structs/utilities.ts"
+      ],
+      "context_candidates": 3,
+      "prompt_digest": "edf64c866e32ce224777144b22a869a97fb2812193951ff51acfd42fc17a3b07",
+      "tokenizer_tokens": 1786,
+      "prompt_tokens": 1838,
+      "completion_tokens": 46,
+      "total_tokens": 1884,
+      "cached_tokens": null,
+      "selection_seconds": 0.0003,
+      "budget_seconds": 0.2229,
+      "inference_seconds": 1.7447,
+      "elapsed_seconds": 1.9678,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            7,
+            9,
+            12
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/utilities.ts"
+          ],
+          "invalid": 2,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            9,
+            12,
+            13,
+            21,
+            43
+          ],
+          "predicted": [
+            "test/api/assert.test.ts",
+            "test/api/mask.test.ts",
+            "test/api/validate.test.ts",
+            "test/typings/coerce.ts",
+            "test/typings/object.ts"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-symbol-display",
+      "repository": "superstruct",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "704251922b162228e1604be357e2f3fc6b2774e8d3d3ae74ca8d77d7508d8a66",
+      "tokenizer_tokens": 722,
+      "prompt_tokens": 774,
+      "completion_tokens": 199,
+      "total_tokens": 973,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2531,
+      "inference_seconds": 4.4691,
+      "elapsed_seconds": 4.7222,
+      "scores": {
+        "files": {
+          "ids": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "predicted": [
+            "src/index.ts",
+            "src/struct.ts",
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/types.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/create.ts",
+            "test/api/is.ts",
+            "test/api/mask.ts",
+            "test/api/validate.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-symbol-display",
+      "repository": "superstruct",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/struct.ts",
+        "src/structs/coercions.ts",
+        "src/structs/refinements.ts",
+        "src/structs/types.ts",
+        "src/structs/utilities.ts"
+      ],
+      "context_candidates": 5,
+      "prompt_digest": "14e1e59dfdfd366cd6c97c6c164c86f9bd9058b1037bcc96928598319c5e7e60",
+      "tokenizer_tokens": 2068,
+      "prompt_tokens": 2120,
+      "completion_tokens": 46,
+      "total_tokens": 2166,
+      "cached_tokens": null,
+      "selection_seconds": 0.0386,
+      "budget_seconds": 0.2304,
+      "inference_seconds": 3.2795,
+      "elapsed_seconds": 3.5485,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            7,
+            9,
+            11
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/utilities.ts"
+          ],
+          "invalid": 2,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            11,
+            13,
+            14,
+            15
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/is.ts",
+            "test/api/validate.ts",
+            "test/typings/any.ts",
+            "test/typings/array.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-symbol-display",
+      "repository": "superstruct",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/error.ts",
+        "src/index.ts",
+        "src/struct.ts"
+      ],
+      "context_candidates": 3,
+      "prompt_digest": "cdb38756063379f1bb494d7f9c00996411d91a51497d1719519a187d5947c25a",
+      "tokenizer_tokens": 1297,
+      "prompt_tokens": 1349,
+      "completion_tokens": 178,
+      "total_tokens": 1527,
+      "cached_tokens": null,
+      "selection_seconds": 0.0015,
+      "budget_seconds": 0.2047,
+      "inference_seconds": 5.1144,
+      "elapsed_seconds": 5.3206,
+      "scores": {
+        "files": {
+          "ids": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "predicted": [
+            "src/index.ts",
+            "src/struct.ts",
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/types.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            11,
+            13,
+            14,
+            15
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/is.ts",
+            "test/api/validate.ts",
+            "test/typings/any.ts",
+            "test/typings/array.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "click-winconsole-typing",
+      "repository": "click",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/click/__init__.py",
+        "src/click/_compat.py",
+        "src/click/_termui_impl.py",
+        "src/click/_textwrap.py",
+        "src/click/core.py",
+        "src/click/decorators.py",
+        "src/click/exceptions.py",
+        "src/click/formatting.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/termui.py",
+        "src/click/testing.py",
+        "src/click/types.py"
+      ],
+      "context_candidates": 15,
+      "prompt_digest": "af0ab9a210ca8685ed4eb4c29694295d20c02dc58c7cb0363e7d449ec50e8ef3",
+      "tokenizer_tokens": 3845,
+      "prompt_tokens": 3897,
+      "completion_tokens": 46,
+      "total_tokens": 3943,
+      "cached_tokens": null,
+      "selection_seconds": 0.0007,
+      "budget_seconds": 1.6286,
+      "inference_seconds": 2.6588,
+      "elapsed_seconds": 4.2881,
+      "scores": {
+        "files": {
+          "ids": [
+            3,
+            6,
+            12,
+            13,
+            14
+          ],
+          "predicted": [
+            "src/click/_termui_impl.py",
+            "src/click/core.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py",
+            "src/click/testing.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            17,
+            19,
+            20,
+            21,
+            22
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py",
+            "tests/test_compat.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "click-winconsole-typing",
+      "repository": "click",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "d1b15e917f13649a19c9389fdff4429a77afb8602d4e63ccb38afc121d6e8409",
+      "tokenizer_tokens": 546,
+      "prompt_tokens": 598,
+      "completion_tokens": 46,
+      "total_tokens": 644,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.1899,
+      "inference_seconds": 2.5527,
+      "elapsed_seconds": 2.7426,
+      "scores": {
+        "files": {
+          "ids": [
+            3,
+            6,
+            12,
+            13,
+            14
+          ],
+          "predicted": [
+            "src/click/_termui_impl.py",
+            "src/click/core.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py",
+            "src/click/testing.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            17,
+            19,
+            21,
+            22,
+            33
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_chain.py",
+            "tests/test_commands.py",
+            "tests/test_compat.py",
+            "tests/test_termui.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "click-winconsole-typing",
+      "repository": "click",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "d1b15e917f13649a19c9389fdff4429a77afb8602d4e63ccb38afc121d6e8409",
+      "tokenizer_tokens": 546,
+      "prompt_tokens": 598,
+      "completion_tokens": 46,
+      "total_tokens": 644,
+      "cached_tokens": null,
+      "selection_seconds": 0.1718,
+      "budget_seconds": 0.1741,
+      "inference_seconds": 1.1852,
+      "elapsed_seconds": 1.5311,
+      "scores": {
+        "files": {
+          "ids": [
+            3,
+            6,
+            12,
+            13,
+            14
+          ],
+          "predicted": [
+            "src/click/_termui_impl.py",
+            "src/click/core.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py",
+            "src/click/testing.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            17,
+            19,
+            21,
+            22,
+            33
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_chain.py",
+            "tests/test_commands.py",
+            "tests/test_compat.py",
+            "tests/test_termui.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "case": "superstruct-optional-coercion",
+      "repository": "superstruct",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/struct.ts",
+        "src/structs/coercions.ts",
+        "src/structs/refinements.ts",
+        "src/structs/types.ts",
+        "src/structs/utilities.ts"
+      ],
+      "context_candidates": 5,
+      "prompt_digest": "1c76558c6c81b39bbec11ce9b69b8162622f109d4400510a7f676af0889feb70",
+      "tokenizer_tokens": 2042,
+      "prompt_tokens": 2094,
+      "completion_tokens": 46,
+      "total_tokens": 2140,
+      "cached_tokens": null,
+      "selection_seconds": 0.0428,
+      "budget_seconds": 0.2644,
+      "inference_seconds": 1.7152,
+      "elapsed_seconds": 2.0225,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            7,
+            9,
+            11
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/utilities.ts"
+          ],
+          "invalid": 2,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            11,
+            13,
+            14,
+            15
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/is.ts",
+            "test/api/validate.ts",
+            "test/typings/any.ts",
+            "test/typings/array.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "superstruct-optional-coercion",
+      "repository": "superstruct",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "4d114b711cd5822b0ef28a9be5be4a2cfe6974579505e7bc35b9472c45bf2718",
+      "tokenizer_tokens": 696,
+      "prompt_tokens": 748,
+      "completion_tokens": 46,
+      "total_tokens": 794,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2551,
+      "inference_seconds": 2.5742,
+      "elapsed_seconds": 2.8294,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            6,
+            7,
+            9
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/types.ts",
+            "src/structs/utilities.ts"
+          ],
+          "invalid": 1,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            11,
+            13,
+            19,
+            20,
+            21
+          ],
+          "predicted": [
+            "test/api/is.ts",
+            "test/api/validate.ts",
+            "test/typings/coerce.ts",
+            "test/typings/date.ts",
+            "test/typings/defaulted.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "superstruct-optional-coercion",
+      "repository": "superstruct",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/error.ts",
+        "src/index.ts",
+        "src/struct.ts"
+      ],
+      "context_candidates": 3,
+      "prompt_digest": "0300f301ffcd2917dfded44553af095ebf1a91ebd6c083db3e9d9fca4d8ab56c",
+      "tokenizer_tokens": 1271,
+      "prompt_tokens": 1323,
+      "completion_tokens": 46,
+      "total_tokens": 1369,
+      "cached_tokens": null,
+      "selection_seconds": 0.0012,
+      "budget_seconds": 0.245,
+      "inference_seconds": 2.1671,
+      "elapsed_seconds": 2.4133,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            5,
+            7,
+            9,
+            11
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/refinements.ts",
+            "src/structs/utilities.ts"
+          ],
+          "invalid": 2,
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            11,
+            13,
+            19,
+            20
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/is.ts",
+            "test/api/validate.ts",
+            "test/typings/coerce.ts",
+            "test/typings/date.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    }
+  ],
+  "scored_cases": [
+    "click-help-option",
+    "click-test-runner-flush",
+    "click-winconsole-typing",
+    "superstruct-optional-coercion",
+    "superstruct-symbol-display",
+    "superstruct-union-mask"
+  ],
+  "summary": {
+    "diff": {
+      "attempts": 6,
+      "scored": 6,
+      "failures": {},
+      "prompt_tokens": {
+        "sum": 4720,
+        "mean": 786.667,
+        "max": 1040
+      },
+      "completion_tokens": {
+        "sum": 429,
+        "mean": 71.5,
+        "max": 199
+      },
+      "total_tokens": {
+        "sum": 5149,
+        "mean": 858.167,
+        "max": 1086
+      },
+      "elapsed_seconds": 2.4387,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2506,
+      "inference_seconds": 2.2232,
+      "files": {
+        "tp": 2,
+        "fp": 28,
+        "fn": 2,
+        "precision": 0.066667,
+        "recall": 0.5,
+        "f1": 0.117647
+      },
+      "tests": {
+        "tp": 3,
+        "fp": 27,
+        "fn": 1,
+        "precision": 0.1,
+        "recall": 0.75,
+        "f1": 0.176471
+      }
+    },
+    "directory": {
+      "attempts": 6,
+      "scored": 6,
+      "failures": {},
+      "prompt_tokens": {
+        "sum": 16267,
+        "mean": 2711.167,
+        "max": 3957
+      },
+      "completion_tokens": {
+        "sum": 408,
+        "mean": 68,
+        "max": 178
+      },
+      "total_tokens": {
+        "sum": 16675,
+        "mean": 2779.167,
+        "max": 4003
+      },
+      "elapsed_seconds": 4.1743,
+      "selection_seconds": 0.0006,
+      "budget_seconds": 0.9368,
+      "inference_seconds": 2.4402,
+      "files": {
+        "tp": 1,
+        "fp": 29,
+        "fn": 3,
+        "precision": 0.033333,
+        "recall": 0.25,
+        "f1": 0.058824
+      },
+      "tests": {
+        "tp": 2,
+        "fp": 28,
+        "fn": 2,
+        "precision": 0.066667,
+        "recall": 0.5,
+        "f1": 0.117647
+      }
+    },
+    "dependency": {
+      "attempts": 6,
+      "scored": 6,
+      "failures": {},
+      "prompt_tokens": {
+        "sum": 8328,
+        "mean": 1388,
+        "max": 2120
+      },
+      "completion_tokens": {
+        "sum": 276,
+        "mean": 46,
+        "max": 46
+      },
+      "total_tokens": {
+        "sum": 8604,
+        "mean": 1434,
+        "max": 2166
+      },
+      "elapsed_seconds": 2.2424,
+      "selection_seconds": 0.0969,
+      "budget_seconds": 0.2345,
+      "inference_seconds": 1.9047,
+      "files": {
+        "tp": 2,
+        "fp": 28,
+        "fn": 2,
+        "precision": 0.066667,
+        "recall": 0.5,
+        "f1": 0.117647
+      },
+      "tests": {
+        "tp": 2,
+        "fp": 28,
+        "fn": 2,
+        "precision": 0.066667,
+        "recall": 0.5,
+        "f1": 0.117647
+      }
+    }
+  },
+  "by_repository": {
+    "click": {
+      "diff": {
+        "attempts": 3,
+        "scored": 3,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 2158,
+          "mean": 719.333,
+          "max": 1024
+        },
+        "completion_tokens": {
+          "sum": 138,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 2296,
+          "mean": 765.333,
+          "max": 1070
+        },
+        "elapsed_seconds": 1.8247,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2482,
+        "inference_seconds": 1.5646,
+        "files": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        },
+        "tests": {
+          "tp": 2,
+          "fp": 13,
+          "fn": 0,
+          "precision": 0.133333,
+          "recall": 1.0,
+          "f1": 0.235294
+        }
+      },
+      "directory": {
+        "attempts": 3,
+        "scored": 3,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 11757,
+          "mean": 3919,
+          "max": 3957
+        },
+        "completion_tokens": {
+          "sum": 138,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 11895,
+          "mean": 3965,
+          "max": 4003
+        },
+        "elapsed_seconds": 4.2881,
+        "selection_seconds": 0.0004,
+        "budget_seconds": 1.726,
+        "inference_seconds": 2.6588,
+        "files": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        }
+      },
+      "dependency": {
+        "attempts": 3,
+        "scored": 3,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 2514,
+          "mean": 838,
+          "max": 1191
+        },
+        "completion_tokens": {
+          "sum": 138,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 2652,
+          "mean": 884,
+          "max": 1237
+        },
+        "elapsed_seconds": 2.2575,
+        "selection_seconds": 0.1718,
+        "budget_seconds": 0.2233,
+        "inference_seconds": 1.9093,
+        "files": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        }
+      }
+    },
+    "superstruct": {
+      "diff": {
+        "attempts": 3,
+        "scored": 3,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 2562,
+          "mean": 854,
+          "max": 1040
+        },
+        "completion_tokens": {
+          "sum": 291,
+          "mean": 97,
+          "max": 199
+        },
+        "total_tokens": {
+          "sum": 2853,
+          "mean": 951,
+          "max": 1086
+        },
+        "elapsed_seconds": 2.8294,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2531,
+        "inference_seconds": 2.5742,
+        "files": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        }
+      },
+      "directory": {
+        "attempts": 3,
+        "scored": 3,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 4510,
+          "mean": 1503.333,
+          "max": 1838
+        },
+        "completion_tokens": {
+          "sum": 270,
+          "mean": 90,
+          "max": 178
+        },
+        "total_tokens": {
+          "sum": 4780,
+          "mean": 1593.333,
+          "max": 1884
+        },
+        "elapsed_seconds": 2.4133,
+        "selection_seconds": 0.0012,
+        "budget_seconds": 0.2229,
+        "inference_seconds": 2.1671,
+        "files": {
+          "tp": 0,
+          "fp": 15,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        }
+      },
+      "dependency": {
+        "attempts": 3,
+        "scored": 3,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 5814,
+          "mean": 1938,
+          "max": 2120
+        },
+        "completion_tokens": {
+          "sum": 138,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 5952,
+          "mean": 1984,
+          "max": 2166
+        },
+        "elapsed_seconds": 2.2274,
+        "selection_seconds": 0.0428,
+        "budget_seconds": 0.2584,
+        "inference_seconds": 1.9002,
+        "files": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 14,
+          "fn": 1,
+          "precision": 0.066667,
+          "recall": 0.5,
+          "f1": 0.117647
+        }
+      }
+    }
+  }
+}
