@@ -14,7 +14,7 @@ Vue 通过同源 API 访问 Spring Boot，列表删除和回弹动画使用 Moti
 
 本地环境使用 JDK 21、Maven 3.9、MySQL 8、Node.js 22.12+ 和 Python 3.13。Windows 脚本使用 PowerShell 7.4+。数据库、凭据、代理地址和启动顺序见[部署与验收](docs/综合拓展/07-部署与验收.md)。
 
-- 双击根目录的 AgentReview.bat 启停，访问 http://127.0.0.1:5173。命令行可用 AgentReview.bat start 或 AgentReview.bat stop 指定操作。
+- 双击根目录的 AgentReview.bat 启停。源码版访问 http://127.0.0.1:5173，运行包访问 http://127.0.0.1:4173。命令行可用 AgentReview.bat start 或 AgentReview.bat stop 指定操作。
 - 分组件启动使用 backend/start.bat 与 frontend/start.bat，预览地址为 http://127.0.0.1:4173。backend/start-ai.bat 同时启动 Python AI 服务。
 - Java 端口为 8080，OpenAPI 入口为 /api-docs，Swagger UI 为 /swagger-ui.html。回环地址的 Python 端口为 8000。
 

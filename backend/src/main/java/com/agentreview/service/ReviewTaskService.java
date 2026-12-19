@@ -94,6 +94,9 @@ public class ReviewTaskService {
     public CreateTaskVO create(Long userId, CreateTaskRequest request) {
         projectService.requireOwned(userId, request.projectId());
         CodeSubmission submission = submissionService.lockOwned(userId, request.submissionId());
+        if (!request.projectId().equals(submission.getProjectId())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "代码提交不属于所选项目");
+        }
         if (!"READY".equalsIgnoreCase(submission.getStatus())) {
             throw new BizException(ErrorCode.ILLEGAL_STATE, "代码提交尚未就绪，无法发起评审");
         }

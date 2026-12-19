@@ -4,7 +4,6 @@ set "AGENTREVIEW_LAUNCHER=%~f0"
 set "PWSH="
 for /f "delims=" %%I in ('where pwsh.exe 2^>nul') do if not defined PWSH set "PWSH=%%I"
 if not defined PWSH if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" set "PWSH=%ProgramFiles%\PowerShell\7\pwsh.exe"
-if not defined PWSH for /f "delims=" %%I in ('powershell.exe -NoLogo -NoProfile -Command "foreach ($package in (Get-AppxPackage -Name 'OpenAI.CodexPrimaryRuntime*')) { $candidate = Join-Path $package.InstallLocation 'dependencies/native/powershell/pwsh.exe'; if (Test-Path -LiteralPath $candidate) { $candidate; break } }"') do if not defined PWSH set "PWSH=%%I"
 if not defined PWSH (
     echo PowerShell 7.4 or later is required. Install it and try again.
     set "RESULT=1"
@@ -498,8 +497,10 @@ Invoke-ServiceLock 'local-runtime' {
     try {
         Start-LocalDatabase
         Start-Backend -WithAi -Build:$Build -Port 8080 -AiPort 8000
-        Start-Frontend -Dev -Port 5173 -ApiTarget 'http://127.0.0.1:8080'
-        Write-Host 'AgentReview is ready at http://127.0.0.1:5173/'
+        $useDevFrontend = Test-Path -LiteralPath (Join-Path $frontendDir 'index.html')
+        $frontendPort = if ($useDevFrontend) { 5173 } else { 4173 }
+        Start-Frontend -Dev:$useDevFrontend -Port $frontendPort -ApiTarget 'http://127.0.0.1:8080'
+        Write-Host "AgentReview is ready at http://127.0.0.1:$frontendPort/"
     } catch {
         foreach ($name in $names) {
             if ($name -in $active -or !(Get-ServiceRun $name)) { continue }

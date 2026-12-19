@@ -29,6 +29,23 @@ class TaskIntegrationTest extends IntegrationTestSupport {
     private AgentExecutionMapper agentExecutionMapper;
 
     @Test
+    void shouldRejectSubmissionFromAnotherProjectOfTheSameAccount() throws Exception {
+        String token = registerAndLogin(uniqueUsername(), PASSWORD);
+        Long projectId = newProject(token, "评审项目");
+        Long otherProjectId = newProject(token, "提交来源项目");
+        Long submissionId = newSnippetSubmission(token, otherProjectId, "OrderService.java", SAMPLE_BAD_CODE);
+
+        mockMvc.perform(post("/api/review-tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectId", projectId, "submissionId", submissionId, "reviewMode", "RULE"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value("代码提交不属于所选项目"));
+    }
+
+    @Test
     void shouldCancelAndRetryTheSameTask() throws Exception {
         String token = registerAndLogin(uniqueUsername(), PASSWORD);
         String otherToken = registerAndLogin(uniqueUsername(), PASSWORD);
