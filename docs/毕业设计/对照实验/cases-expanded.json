@@ -1,0 +1,513 @@
+{
+  "repositories": {
+    "click": {
+      "url": "https://github.com/pallets/click.git",
+      "language": "python",
+      "extension": ".py",
+      "production": [
+        "src/click/"
+      ],
+      "test_pattern": "^tests/(?:[^/]+/)*test_[^/]+\\.py$"
+    },
+    "superstruct": {
+      "url": "https://github.com/ianstormtaylor/superstruct.git",
+      "language": "typescript",
+      "extension": ".ts",
+      "production": [
+        "src/"
+      ],
+      "test_pattern": "^test/(?:(?:api|typings)/[^/]+\\.ts|(?:[^/]+/)*[^/]+\\.test\\.ts)$"
+    },
+    "attrs": {
+      "url": "https://github.com/python-attrs/attrs.git",
+      "language": "python",
+      "extension": ".py",
+      "production": [
+        "src/attr/",
+        "src/attrs/"
+      ],
+      "test_pattern": "^tests/(?:[^/]+/)*test_[^/]+\\.py$"
+    },
+    "ts-pattern": {
+      "url": "https://github.com/gvergnaud/ts-pattern.git",
+      "language": "typescript",
+      "extension": ".ts",
+      "production": [
+        "src/"
+      ],
+      "test_pattern": "^tests?/.*\\.test\\.ts$"
+    },
+    "javapoet": {
+      "url": "https://github.com/square/javapoet.git",
+      "language": "java",
+      "extension": ".java",
+      "production": [
+        "src/main/java/com/squareup/javapoet/"
+      ],
+      "test_pattern": "^src/test/java/.+Test\\.java$"
+    },
+    "gson": {
+      "url": "https://github.com/google/gson.git",
+      "language": "java",
+      "extension": ".java",
+      "production": [
+        "gson/src/main/java/com/google/gson/"
+      ],
+      "test_pattern": "^gson/src/test/java/com/google/gson/(?:(?:internal|stream)/(?:[^/]+/)*)?[^/]+Test\\.java$"
+    }
+  },
+  "cases": [
+    {
+      "id": "click-help-option",
+      "repository": "click",
+      "base": "0bf333e1b77b4ae0e85d387531b38930fc657f12",
+      "target": "0b7a9acc63dac907088de7d9238f7f4b2afe02ea",
+      "seed": "src/click/decorators.py",
+      "truth": {
+        "files": [
+          "src/click/__init__.py",
+          "src/click/core.py"
+        ],
+        "tests": [
+          "tests/test_options.py"
+        ]
+      },
+      "note": "帮助选项定制涉及装饰器、公共入口和核心选项处理"
+    },
+    {
+      "id": "click-test-runner-flush",
+      "repository": "click",
+      "base": "b7cf06970e40a3144eb963ff34ed7c38934afb40",
+      "target": "f3a4363d1e8383df496adb31f2a6ed037f85380c",
+      "seed": "src/click/testing.py",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/test_testing.py"
+        ]
+      },
+      "note": "命令调用结束时刷新错误流"
+    },
+    {
+      "id": "click-winconsole-typing",
+      "repository": "click",
+      "base": "b88c4841ad53247e9ca6f9fd39d510e99d6c18f7",
+      "target": "6fec395ea5c63db0a38c768c8c2d7d0c40ae1de4",
+      "seed": "src/click/_winconsole.py",
+      "truth": {
+        "files": [],
+        "tests": []
+      },
+      "note": "局部类型检查修正，无合格共改项"
+    },
+    {
+      "id": "superstruct-union-mask",
+      "repository": "superstruct",
+      "base": "88563ad3abb818ee4d129e2d4af3c75f5ef56462",
+      "target": "82322690d23469931860ee0f9c34ce497070d1af",
+      "seed": "src/structs/types.ts",
+      "truth": {
+        "files": [
+          "src/struct.ts",
+          "src/utils.ts"
+        ],
+        "tests": [
+          "test/api/mask.test.ts"
+        ]
+      },
+      "note": "联合类型遮蔽涉及验证流程与测试"
+    },
+    {
+      "id": "superstruct-optional-coercion",
+      "repository": "superstruct",
+      "base": "4e47358dca0ae0a9b097a2ec8c56865a3eaf5f4b",
+      "target": "f619f226c8b92138a389de467bd30c2d1910d7e8",
+      "seed": "src/utils.ts",
+      "truth": {
+        "files": [],
+        "tests": [
+          "test/api/create.ts"
+        ]
+      },
+      "note": "调整可选字段的转换行为"
+    },
+    {
+      "id": "superstruct-symbol-display",
+      "repository": "superstruct",
+      "base": "fe7e79779573c6619265013919f913e7c6c2138c",
+      "target": "37b34f20cd245ae172c46e1a9ce5b1393be8dcfb",
+      "seed": "src/utils.ts",
+      "truth": {
+        "files": [],
+        "tests": []
+      },
+      "note": "Symbol 字符串化局部修正，无合格共改项"
+    },
+    {
+      "id": "click-multi-file-editor",
+      "repository": "click",
+      "base": "d791537317947448a3960662d00acf160eff2602",
+      "target": "0d69b6ce8b25fe31ea580c608adb8e45df3805bb",
+      "seed": "src/click/termui.py",
+      "truth": {
+        "files": [
+          "src/click/_termui_impl.py"
+        ],
+        "tests": [
+          "tests/test_termui.py"
+        ]
+      },
+      "note": "Adds support for editing multiple files (#2068)"
+    },
+    {
+      "id": "click-runner-input-end",
+      "repository": "click",
+      "base": "cfa6f4ad3e0078db43f866246b483544afa33ed3",
+      "target": "80efdf6c10c51884416d11b3b575f61157af77fa",
+      "seed": "src/click/testing.py",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/test_chain.py",
+          "tests/test_termui.py",
+          "tests/test_utils.py"
+        ]
+      },
+      "note": "Raise an exception on end of input in CliRunner"
+    },
+    {
+      "id": "superstruct-custom-errors",
+      "repository": "superstruct",
+      "base": "6717743ee286b13dde6de072019194afa75bfb29",
+      "target": "1237d14727fe6cfbc7493a5237a863e117134719",
+      "seed": "src/struct.ts",
+      "truth": {
+        "files": [
+          "src/error.ts",
+          "src/utils.ts"
+        ],
+        "tests": [
+          "test/api/assert.ts",
+          "test/api/create.ts",
+          "test/api/mask.ts",
+          "test/api/validate.ts"
+        ]
+      },
+      "note": "Add custom error messages (#568) (#1141)"
+    },
+    {
+      "id": "superstruct-run-refiners",
+      "repository": "superstruct",
+      "base": "f2697eaa0b031b30714ed59eca6f1133bf968507",
+      "target": "d1508a9e0f54723e463eeed8ab856dbd9560cd72",
+      "seed": "src/utils.ts",
+      "truth": {
+        "files": [],
+        "tests": [
+          "test/api/validate.ts"
+        ]
+      },
+      "note": "Run refiners as long as validators passed (#1068)"
+    },
+    {
+      "id": "attrs-generator-hooks",
+      "repository": "attrs",
+      "base": "d3a98cf05ab15769003dcca3eae91cdd6504b83b",
+      "target": "4b5b295bb815bf845fa3570bf63781a88212db40",
+      "seed": "src/attr/_make.py",
+      "truth": {
+        "files": [
+          "src/attr/_compat.py",
+          "src/attr/_next_gen.py",
+          "src/attr/setters.py"
+        ],
+        "tests": [
+          "tests/test_compat.py",
+          "tests/test_setattr.py"
+        ]
+      },
+      "note": "Make on_setattr hooks accept generators (#1592)"
+    },
+    {
+      "id": "attrs-defer-imports",
+      "repository": "attrs",
+      "base": "ca0f04585d3fb132c6e2f6baa9d7d966d8036760",
+      "target": "6851ab593cd25f3c14393e9355d57d22bec2a074",
+      "seed": "src/attr/__init__.py",
+      "truth": {
+        "files": [
+          "src/attr/_compat.py",
+          "src/attr/_funcs.py",
+          "src/attr/_make.py",
+          "src/attrs/__init__.py"
+        ],
+        "tests": [
+          "tests/test_import.py"
+        ]
+      },
+      "note": "Defer imports on the cold import path (#1600)"
+    },
+    {
+      "id": "attrs-atomic-dictionary",
+      "repository": "attrs",
+      "base": "f830e60f9c6485aa7037a52f03fdd28428dfbfc4",
+      "target": "319c53cc178afe980362c1bd59d8109019e344bd",
+      "seed": "src/attr/_funcs.py",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/test_funcs.py"
+        ]
+      },
+      "note": "Improve astuple performance for atomic dictionary keys and values (#1646)"
+    },
+    {
+      "id": "attrs-ne-validator",
+      "repository": "attrs",
+      "base": "f616f732c6c5f87a8f7a762176422baed250a6be",
+      "target": "5aa76a4450c311d87eda43946ec0ecd743572649",
+      "seed": "src/attr/validators.py",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/test_validators.py"
+        ]
+      },
+      "note": "Add `ne` validator (#1571)"
+    },
+    {
+      "id": "attrs-atomic-sequences",
+      "repository": "attrs",
+      "base": "0a08cee06960e415f735dec4cf2fb91d669e2433",
+      "target": "8f76a5262b3b426bfb6a1127f12d49430d168c8b",
+      "seed": "src/attr/_funcs.py",
+      "truth": {
+        "files": [],
+        "tests": []
+      },
+      "note": "Improve astuple performance for nested atomic sequences (#1636)"
+    },
+    {
+      "id": "ts-pattern-primitive-fast-path",
+      "repository": "ts-pattern",
+      "base": "a3fce987fee2ed358007d1ab99e38d1b0a839ad7",
+      "target": "5206ec3c37a4ce26e5ff74c9dfb184ae0bc0a663",
+      "seed": "src/types/DeepExclude.ts",
+      "truth": {
+        "files": [
+          "src/types/ExtractPreciseValue.ts",
+          "src/types/InvertPattern.ts",
+          "src/types/Pattern.ts"
+        ],
+        "tests": [
+          "tests/large-exhaustive.test.ts"
+        ]
+      },
+      "note": "perf: add fast paths for primitive patterns in exhaustive matching"
+    },
+    {
+      "id": "ts-pattern-narrow-method",
+      "repository": "ts-pattern",
+      "base": "40e3ccf05bfcf9fde0ca1c911763aeaaf1760a8b",
+      "target": "1856ad398fa2147c7ea0e65772e410619058bd02",
+      "seed": "src/types/Match.ts",
+      "truth": {
+        "files": [
+          "src/match.ts"
+        ],
+        "tests": [
+          "tests/narrow.test.ts"
+        ]
+      },
+      "note": "feat(narrow): add .narrow() method on Match"
+    },
+    {
+      "id": "ts-pattern-record-selection",
+      "repository": "ts-pattern",
+      "base": "f11be73acb18e1d653d4f252e7d75981d873a2e6",
+      "target": "7e6d77fab97d0cf633c70c7db060abe84970ede2",
+      "seed": "src/patterns.ts",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/record.test.ts"
+        ]
+      },
+      "note": "fix: select record keys only once"
+    },
+    {
+      "id": "ts-pattern-array-length",
+      "repository": "ts-pattern",
+      "base": "9734e001e06a6164b9257ce21f450565c9695141",
+      "target": "19a63df59d1dd95082b8415930ff4c533f011796",
+      "seed": "src/patterns.ts",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/sparse-arrays.test.ts"
+        ]
+      },
+      "note": "fix: snapshot array length before matching elements"
+    },
+    {
+      "id": "ts-pattern-undefined-selection",
+      "repository": "ts-pattern",
+      "base": "f11be73acb18e1d653d4f252e7d75981d873a2e6",
+      "target": "8de87552538f26cf5cf7154785742a288b318647",
+      "seed": "src/patterns.ts",
+      "truth": {
+        "files": [],
+        "tests": []
+      },
+      "note": "fix: match explicit undefined selection patterns"
+    },
+    {
+      "id": "javapoet-parameter-annotations",
+      "repository": "javapoet",
+      "base": "44622704248975ca398b90b4385005fdddeb35f9",
+      "target": "622e07eb0859fcf0eb9537ea5657277b7f3b18af",
+      "seed": "src/main/java/com/squareup/javapoet/MethodSpec.java",
+      "truth": {
+        "files": [
+          "src/main/java/com/squareup/javapoet/ParameterSpec.java"
+        ],
+        "tests": [
+          "src/test/java/com/squareup/javapoet/MethodSpecTest.java",
+          "src/test/java/com/squareup/javapoet/ParameterSpecTest.java"
+        ]
+      },
+      "note": "Don't copy parameter annotations when creating a ParameterSpec. (#770)"
+    },
+    {
+      "id": "javapoet-qualify-types",
+      "repository": "javapoet",
+      "base": "dfb5bc6c4e0c33f0d40d02c9702089da8a848d2f",
+      "target": "b879b58254804b953c6280d05d7882a89ec3b7c8",
+      "seed": "src/main/java/com/squareup/javapoet/CodeWriter.java",
+      "truth": {
+        "files": [
+          "src/main/java/com/squareup/javapoet/MethodSpec.java",
+          "src/main/java/com/squareup/javapoet/TypeSpec.java"
+        ],
+        "tests": [
+          "src/test/java/com/squareup/javapoet/TypeSpecTest.java"
+        ]
+      },
+      "note": "Qualify types masked by type variables (#657)"
+    },
+    {
+      "id": "javapoet-annotated-primitives",
+      "repository": "javapoet",
+      "base": "0d55218ae3b8c8d6fe84132b7867d8c12698ce5e",
+      "target": "d682f2013751d25725349d79b449870d0e77354c",
+      "seed": "src/main/java/com/squareup/javapoet/TypeName.java",
+      "truth": {
+        "files": [],
+        "tests": [
+          "src/test/java/com/squareup/javapoet/TypeNameTest.java"
+        ]
+      },
+      "note": "Fix boxing and unboxing of annotated primitives"
+    },
+    {
+      "id": "javapoet-nested-name-cache",
+      "repository": "javapoet",
+      "base": "53cfc840f2b860e88e8b0aecd7026901ee76399e",
+      "target": "dc30890a5002fc65eefb94a570ff4aff2d6f8577",
+      "seed": "src/main/java/com/squareup/javapoet/TypeSpec.java",
+      "truth": {
+        "files": [
+          "src/main/java/com/squareup/javapoet/CodeWriter.java"
+        ],
+        "tests": []
+      },
+      "note": "Remove n^2 algorithm in CodeWriter.resolve() by precomputing all of the nested simple names of a TypeSpec"
+    },
+    {
+      "id": "javapoet-line-break-pattern",
+      "repository": "javapoet",
+      "base": "8ebce31cd655cf181ebdde59dcf04c50cbda7264",
+      "target": "52c72c0a96c9e0b3b953f00af75dc663a308680a",
+      "seed": "src/main/java/com/squareup/javapoet/CodeWriter.java",
+      "truth": {
+        "files": [],
+        "tests": []
+      },
+      "note": "Precompile the pattern used for splitting at possible line-breaks"
+    },
+    {
+      "id": "gson-numeric-parsing",
+      "repository": "gson",
+      "base": "29881c5b5db028e7158b769d3c51f3d62ae7e75c",
+      "target": "504ab55ab85f5049a7c58fd8f8deab579205f091",
+      "seed": "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+      "truth": {
+        "files": [
+          "gson/src/main/java/com/google/gson/ToNumberPolicy.java",
+          "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"
+        ],
+        "tests": [
+          "gson/src/test/java/com/google/gson/JsonPrimitiveTest.java",
+          "gson/src/test/java/com/google/gson/ToNumberPolicyTest.java"
+        ]
+      },
+      "note": "Reduce number parsing for `Long`, `BigDecimal` and `BigInteger` (#3185)"
+    },
+    {
+      "id": "gson-timezone-validation",
+      "repository": "gson",
+      "base": "7dd33831246abf6e1d3ed568474b6571380d4762",
+      "target": "8a3638f228b948c78a49f7a55bf5f024e4c24e62",
+      "seed": "gson/src/main/java/com/google/gson/internal/bind/util/ISO8601Utils.java",
+      "truth": {
+        "files": [
+          "gson/src/main/java/com/google/gson/internal/bind/DefaultDateTypeAdapter.java"
+        ],
+        "tests": [
+          "gson/src/test/java/com/google/gson/internal/bind/util/ISO8601UtilsTest.java"
+        ]
+      },
+      "note": "Fix `ISO8601Utils#parse` time zone validation (#3131)"
+    },
+    {
+      "id": "gson-finite-decimal",
+      "repository": "gson",
+      "base": "c22b2dcf2a287da45d1d341dc3144cbdfa26fafc",
+      "target": "fdb93ae603b2f0fe47a3e510e2e3ede6e159a2ab",
+      "seed": "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+      "truth": {
+        "files": [],
+        "tests": [
+          "gson/src/test/java/com/google/gson/internal/bind/JsonTreeWriterTest.java"
+        ]
+      },
+      "note": "fix: JsonTreeWriter accepts finite BigDecimal/BigInteger like JsonWriter (#3035)"
+    },
+    {
+      "id": "gson-number-equality",
+      "repository": "gson",
+      "base": "e83ef91dc7614e6f8fb5ea8dd3fd67530602f05c",
+      "target": "56283e334359a7c9b14d608a44aeceefcd7d5fc2",
+      "seed": "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+      "truth": {
+        "files": [],
+        "tests": [
+          "gson/src/test/java/com/google/gson/JsonPrimitiveTest.java"
+        ]
+      },
+      "note": "Compare lazily parsed numbers exactly in JsonPrimitive.equals (#3171)"
+    },
+    {
+      "id": "gson-sublist-clearing",
+      "repository": "gson",
+      "base": "57731049da3e415be3d5d34db1ca3b80f3c73810",
+      "target": "df88dd05e00460c97b395de5cdc444101b11ce09",
+      "seed": "gson/src/main/java/com/google/gson/internal/NonNullElementWrapperList.java",
+      "truth": {
+        "files": [],
+        "tests": []
+      },
+      "note": "Avoid quadratic clearing in JsonArray sublists"
+    }
+  ]
+}

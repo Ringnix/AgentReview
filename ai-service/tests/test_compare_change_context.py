@@ -1,4 +1,5 @@
-from experiments.compare_change_context import STRATEGIES, score, summarize
+from experiments.change_context_diagnostics import distances
+from experiments.compare_change_context import STRATEGIES, diagnose_dependencies, score, summarize
 
 
 def test_score_penalizes_unknown_or_wrong_kind_ids_and_deduplicates_predictions():
@@ -27,3 +28,22 @@ def test_summary_keeps_only_complete_pairs_and_does_not_invent_zero_denominator_
     }
     assert result["diff"]["tests"]["precision"] is None
     assert result["dependency"]["failures"] == {"http_429": 1}
+
+
+def test_diagnostics_distinguish_retrieval_excerpts_and_predictions():
+    case = {"id": "example", "repository": "repo", "truth": {"files": ["a", "b"], "tests": ["c"]}}
+    rows = [
+        {"case": "example", "strategy": "diff", "scores": {
+            "files": {"predicted": ["b"]}, "tests": {"predicted": []}}},
+        {"case": "example", "strategy": "dependency", "context_candidate_paths": ["a", "c"],
+         "context_paths": ["a"], "scores": {"files": {"predicted": []}, "tests": {"predicted": ["c"]}}},
+    ]
+    assert [(row["path"], row["graph_candidate"], row["in_prompt"], row["diff_hit"], row["dependency_hit"])
+            for row in diagnose_dependencies(rows, [case], ["example"])] == [
+                ("a", True, True, False, False), ("b", False, False, True, False), ("c", True, False, False, True),
+            ]
+
+
+def test_distance_uses_shortest_import_path_and_ignores_cycles():
+    graph = {"seed": ["a", "b"], "a": ["c"], "b": ["d"], "c": ["d", "seed"], "d": ["d"]}
+    assert distances(graph, "seed") == {"seed": 0, "a": 1, "b": 1, "c": 2, "d": 2}
