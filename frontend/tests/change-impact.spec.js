@@ -51,6 +51,7 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
     await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '变更影响' }).click()
     await page.getByLabel('仓库目录名').fill(name)
     await page.getByRole('button', { name: '导入仓库' }).click()
+    await expect(page.getByText('本地分支（1）')).toBeVisible()
     await page.getByRole('combobox', { name: '基准提交' }).selectOption(base)
     await page.getByRole('combobox', { name: '目标提交' }).selectOption(target)
     await page.getByRole('button', { name: '分析变更' }).click()
@@ -78,7 +79,7 @@ test('显示修改和删除所涉及的声明及测试推荐依据', async ({ pa
       const firstFinding = riskReport.getByRole('article').filter({ hasText: '返回值契约变化' })
       await expect(firstFinding.getByText('service.py:3', { exact: true })).toBeVisible()
       await expect(firstFinding.getByText('return 42', { exact: true })).toBeVisible()
-      await expect(firstFinding.getByText(/功能缺陷、安全风险、性能问题、代码质量/)).toBeVisible()
+      await expect(firstFinding.getByText(/功能缺陷、安全风险、性能问题、代码质量、变更影响、测试影响/)).toBeVisible()
       const singleFile = `change-risk-report-${job}.md`
       const single = await downloadMarkdown(riskReport.getByRole('button', { name: '导出报告' }), singleFile)
       for (const value of [name, base, target, '整体风险等级** 高', '旧调用方依赖返回值 42。', 'service.py:3', '        return 42']) {

@@ -13,6 +13,7 @@ export const agents = {
   ProjectAnalysisAgent: '项目级分析',
   BugAgent: '功能缺陷', SecurityAgent: '安全风险', PerformanceAgent: '性能问题', QualityAgent: '代码质量',
 }
+export const changeAgents = { ...agents, ChangeImpactAgent: '变更影响', TestImpactAgent: '测试影响' }
 export const terminal = new Set(['COMPLETED', 'FAILED', 'CANCELLED'])
 export const selectOptions = (labels, allLabel) => [
   ...(allLabel ? [{ value: '', label: allLabel }] : []),

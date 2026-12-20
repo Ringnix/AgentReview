@@ -108,6 +108,15 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
         <button class="button button-primary" type="submit" :disabled="busy || !repositoryName.trim()">导入仓库</button>
       </form>
       <p class="muted">填写服务端已配置仓库目录下的直接子目录名称。</p>
+      <details v-if="imported?.branches?.length">
+        <summary>本地分支（{{ imported.branches.length }}）</summary>
+        <ul class="impact-list">
+          <li v-for="branch in imported.branches" :key="branch.name">
+            <code>{{ branch.name }}</code> · <code :title="branch.tip">{{ branch.tip.slice(0, 12) }}</code>
+            <span v-if="branch.current"> · 当前分支</span>
+          </li>
+        </ul>
+      </details>
       <form v-if="imported" class="impact-form" @submit.prevent="compare">
         <label>基准提交
           <select v-model="base" :disabled="busy" @change="clearComparison">
@@ -179,7 +188,7 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
               <p v-else>
                 <code>{{ candidate.dependency_path[0] }}</code>
                 <span v-for="(path, step) in candidate.dependency_path.slice(1)" :key="path">
-                  → <code>{{ path }}:{{ candidate.import_lines[step] }}</code>
+                  → <code>{{ path }}:{{ candidate.import_lines[step] }}</code><small v-if="candidate.edge_kinds?.[step] === 'static_call'">（静态调用）</small>
                 </span>
               </p>
               <button class="text-button" type="button" @click="inspectFile(candidate.change_index, true)">查看起点差异</button>
@@ -189,7 +198,7 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
       </section>
       <section v-for="side in result.impact" :key="side.revision" class="panel impact-panel">
         <h2>{{ side.revision === 'base' ? '基准版本' : '目标版本' }}影响路径</h2>
-        <p class="muted">已索引 {{ side.indexed_files }} 个文件，跳过 {{ side.skipped_supported_files }} 个受支持文件。路径从变更文件指向依赖它的文件，行号位于导入方。</p>
+        <p class="muted">已索引 {{ side.indexed_files }} 个文件，跳过 {{ side.skipped_supported_files }} 个受支持文件。路径从变更文件指向依赖它的文件，行号位于导入方或调用方。</p>
         <details v-if="side.unindexed_changes.length">
           <summary>{{ side.unindexed_changes.length }} 个变更未进入本侧索引</summary>
           <ul><li v-for="path in side.unindexed_changes" :key="path"><code>{{ path }}</code></li></ul>
@@ -199,7 +208,7 @@ const testConvention = { python: 'Python 测试文件命名', java: 'Java 测试
           <li v-for="candidate in side.candidates" :key="candidate.path" class="impact-path">
             <code>{{ candidate.dependency_path[0] }}</code>
             <span v-for="(path, step) in candidate.dependency_path.slice(1)" :key="path">
-              → <code>{{ path }}:{{ candidate.import_lines[step] }}</code>
+              → <code>{{ path }}:{{ candidate.import_lines[step] }}</code><small v-if="candidate.edge_kinds?.[step] === 'static_call'">（静态调用）</small>
             </span>
           </li>
         </ul>

@@ -66,7 +66,7 @@ async function generate() {
         <button type="button" class="button button-primary" :disabled="pending" @click="generate">生成风险报告</button>
       </div>
     </header>
-    <p v-if="pending" role="status">四个评审维度正在分析取样证据…</p>
+    <p v-if="pending" role="status">正在从六个维度分析取样证据…</p>
     <p v-if="error" role="alert" class="error-text">{{ error }}</p>
     <ChangeRiskReportDetails v-if="completed" :report="completed.report" />
   </section>

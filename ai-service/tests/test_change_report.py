@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.agents import AGENT_ORDER
+from app.agents import CHANGE_AGENT_ORDER as AGENT_ORDER
 from app.change_report import ChangePacket, ChangeReportJobs, summarize, verified_findings
 from app.config import Settings
 from app.errors import LlmError
@@ -10,7 +10,7 @@ from app.models import ReviewRequest
 from app.orchestrator import Orchestrator, TaskStore
 
 
-def test_existing_graph_runs_four_specialists_and_merges_grounded_findings():
+def test_existing_graph_runs_change_specialists_and_merges_grounded_findings():
     evidence = {"revision": "target", "commit": "abc", "path": "service.py", "line": 3, "text": "return 42"}
     packet = ChangePacket({
         "base": "def", "target": "abc", "changed_files": 1, "sampled_files": 1,

@@ -1,5 +1,5 @@
 <script setup>
-import { agents as names, changeRisks as risks } from '../labels'
+import { changeAgents as names, changeRisks as risks } from '../labels'
 import ChangeRiskFindingEvidence from './ChangeRiskFindingEvidence.vue'
 
 defineProps({ report: { type: Object, required: true } })

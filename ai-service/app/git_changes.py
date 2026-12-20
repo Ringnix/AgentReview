@@ -67,6 +67,7 @@ def read_blobs(repo: Path, object_ids: list[bytes]):
 
 def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
     from app.change_impact import find_dependents, recommend_tests
+    from app.java_calls import add_java_static_calls
     from app.models import FileInput
     from app.project_context import ProjectContextBuilder
 
@@ -107,16 +108,24 @@ def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
                 language=language, line_count=len(content.splitlines()),
             ))
         index = ProjectContextBuilder(files, None)
+        call_edges = add_java_static_calls(index) if any(file.language == "java" for file in files) else set()
         candidates = find_dependents(index, seeds, max_depth)
+        recommendations = recommend_tests(candidates, paths_to_changes, {
+            file.file_path: file.language for file in files
+        })
+        paths = [asdict(candidate) for candidate in candidates]
+        if call_edges:
+            for item in (*paths, *recommendations):
+                chain = item["dependency_path"]
+                item["edge_kinds"] = ["static_call" if (source, target) in call_edges else "import"
+                                      for target, source in zip(chain, chain[1:])]
         results.append({
             "revision": side,
             "indexed_files": len(files),
             "skipped_supported_files": skipped + max(0, len(eligible) - MAX_INDEXED_FILES),
             "unindexed_changes": sorted(seeds - index.index.keys()),
-            "candidates": [asdict(candidate) for candidate in candidates],
-            "recommended_tests": recommend_tests(candidates, paths_to_changes, {
-                file.file_path: file.language for file in files
-            }),
+            "candidates": paths,
+            "recommended_tests": recommendations,
         })
     return results
 

@@ -138,6 +138,12 @@ AGENTS: dict[str, AgentRole] = {
 # 固定顺序，与 Java 侧保持一致
 AGENT_ORDER = ["BugAgent", "SecurityAgent", "PerformanceAgent", "QualityAgent"]
 
+CHANGE_SCOPES = {
+    "ChangeImpactAgent": "核对变更声明的兼容性以及静态路径所示的调用方影响，区分直接与间接影响。",
+    "TestImpactAgent": "核对推荐测试能否覆盖变更行为，指出具体覆盖缺口及待验证边界。没有测试执行证据时不要判断通过。",
+}
+CHANGE_AGENT_ORDER = [*AGENT_ORDER, *CHANGE_SCOPES]
+
 
 def get_role(name: str) -> AgentRole | None:
     return AGENTS.get(name)

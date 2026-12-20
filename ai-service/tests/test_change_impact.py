@@ -93,3 +93,20 @@ def test_recommends_directly_changed_test_and_excludes_non_test_dependents():
     assert [(item["path"], item["change_index"], item["import_lines"]) for item in recommendations] == [
         (direct, 1, ()), (dependent, 0, (1, 5)),
     ]
+
+
+def test_java_static_invocation_adds_same_package_edge_without_guessing_instance_calls():
+    from app.java_calls import add_java_static_calls
+
+    paths = {
+        "Service.java": "package example; class Service { static int size() {return 2;} }",
+        "ServiceTest.java": "package example; class ServiceTest { int test() { return Service.size(); } }",
+        "Other.java": "package other; class Other { int test() { return Service.size(); } }",
+    }
+    files = [FileInput(file_id=i, file_path=path, content=source, line_count=1, language="java")
+             for i, (path, source) in enumerate(paths.items(), 1)]
+    index = ProjectContextBuilder(files, None)
+    assert add_java_static_calls(index) == {("ServiceTest.java", "Service.java")}
+    assert find_dependents(index, ["Service.java"]) == [
+        ImpactCandidate("ServiceTest.java", ("Service.java", "ServiceTest.java"), (1,))
+    ]

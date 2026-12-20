@@ -85,10 +85,16 @@ def import_repository(request: RepositoryRequest, x_shared_secret: str | None = 
     repo = _local_repository(request.repository, x_shared_secret)
     try:
         data = git(repo, "log", "--branches", "HEAD", "-n", "100", "-z", "--encoding=UTF-8", "--format=%H%x00%aI%x00%s")
+        refs = git(repo, "for-each-ref", "--count=100", "--sort=refname",
+                   "--format=%(refname:short)%00%(objectname)%00%(HEAD)", "refs/heads")
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:
         raise HTTPException(422, "无法读取仓库提交。请确认仓库已有提交且 Git 可用") from error
     fields = data.decode("utf-8", errors="replace").split("\0")[:-1]
-    return {"repository": request.repository, "commits": [
+    branches = []
+    for record in refs.decode("utf-8", errors="replace").splitlines():
+        name, tip, marker = record.split("\0")
+        branches.append({"name": name, "tip": tip, "current": marker == "*"})
+    return {"repository": request.repository, "branches": branches, "commits": [
         {"id": sha, "date": date, "subject": subject}
         for sha, date, subject in zip(fields[::3], fields[1::3], fields[2::3], strict=True)
     ]}

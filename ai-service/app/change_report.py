@@ -9,7 +9,7 @@ from loguru import logger
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from typing import Literal
 
-from app.agents import AGENT_ORDER
+from app.agents import CHANGE_AGENT_ORDER
 from app.errors import LlmError
 from app.git_changes import change_snapshot, changed_lines, impact_snapshot
 from app.models import ReviewRequest, TaskStatus
@@ -174,7 +174,7 @@ class ChangeReportJobs:
             if not packet.evidence:
                 outcome["message"] = "选定范围没有可核验的文本变更"
             else:
-                request = ReviewRequest(task_id=-int(key, 16), agents=list(AGENT_ORDER), files=[], review_model=model)
+                request = ReviewRequest(task_id=-int(key, 16), agents=list(CHANGE_AGENT_ORDER), files=[], review_model=model)
                 request._api_key = api_key
                 request._change_packet = packet
                 outcome = {"status": "DONE", "report": summarize(packet, orchestrator.run_change(request))}

@@ -1,5 +1,5 @@
 <script setup>
-import { agents as names, changeRisks } from '../labels'
+import { changeAgents as names, changeRisks } from '../labels'
 
 defineProps({ finding: { type: Object, required: true }, showRisk: Boolean })
 </script>
