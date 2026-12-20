@@ -1,0 +1,231 @@
+{
+  "repositories": {
+    "click": {
+      "url": "https://github.com/pallets/click.git",
+      "language": "python",
+      "extension": ".py",
+      "production": [
+        "src/click/"
+      ],
+      "test_pattern": "^tests/(?:[^/]+/)*test_[^/]+\\.py$"
+    },
+    "superstruct": {
+      "url": "https://github.com/ianstormtaylor/superstruct.git",
+      "language": "typescript",
+      "extension": ".ts",
+      "production": [
+        "src/"
+      ],
+      "test_pattern": "^test/(?:(?:api|typings)/[^/]+\\.ts|(?:[^/]+/)*[^/]+\\.test\\.ts)$"
+    },
+    "attrs": {
+      "url": "https://github.com/python-attrs/attrs.git",
+      "language": "python",
+      "extension": ".py",
+      "production": [
+        "src/attr/",
+        "src/attrs/"
+      ],
+      "test_pattern": "^tests/(?:[^/]+/)*test_[^/]+\\.py$"
+    },
+    "ts-pattern": {
+      "url": "https://github.com/gvergnaud/ts-pattern.git",
+      "language": "typescript",
+      "extension": ".ts",
+      "production": [
+        "src/"
+      ],
+      "test_pattern": "^tests?/.*\\.test\\.ts$"
+    },
+    "javapoet": {
+      "url": "https://github.com/square/javapoet.git",
+      "language": "java",
+      "extension": ".java",
+      "production": [
+        "src/main/java/com/squareup/javapoet/"
+      ],
+      "test_pattern": "^src/test/java/.+Test\\.java$"
+    },
+    "gson": {
+      "url": "https://github.com/google/gson.git",
+      "language": "java",
+      "extension": ".java",
+      "production": [
+        "gson/src/main/java/com/google/gson/"
+      ],
+      "test_pattern": "^gson/src/test/java/com/google/gson/(?:(?:internal|stream)/(?:[^/]+/)*)?[^/]+Test\\.java$"
+    }
+  },
+  "cases": [
+    {
+      "id": "click-confirm-45f89cd5",
+      "repository": "click",
+      "base": "4ffa1ef3b6d23208f65ac54f688f02856aa0d660",
+      "target": "45f89cd5d39db37b9aa1a014da000f12da532ddc",
+      "seed": "src/click/_compat.py",
+      "truth": {
+        "files": [
+          "src/click/_termui_impl.py",
+          "src/click/_winconsole.py"
+        ],
+        "tests": []
+      }
+    },
+    {
+      "id": "click-confirm-4ffa1ef3",
+      "repository": "click",
+      "base": "b5464b7e065bdfd952b1532880941f1be07e4e2b",
+      "target": "4ffa1ef3b6d23208f65ac54f688f02856aa0d660",
+      "seed": "src/click/_termui_impl.py",
+      "truth": {
+        "files": [
+          "src/click/termui.py"
+        ],
+        "tests": []
+      }
+    },
+    {
+      "id": "superstruct-confirm-3fe2139a",
+      "repository": "superstruct",
+      "base": "f24c3cd75f4deaa4c77ce2908907632cbffe7423",
+      "target": "3fe2139a17959e8036231aa7991aab2f6c3fc889",
+      "seed": "src/index.ts",
+      "truth": {
+        "files": [
+          "src/struct.ts",
+          "src/structs/coercions.ts",
+          "src/structs/refinements.ts",
+          "src/structs/types.ts",
+          "src/structs/utilities.ts",
+          "src/utils.ts"
+        ],
+        "tests": []
+      }
+    },
+    {
+      "id": "superstruct-confirm-198beffd",
+      "repository": "superstruct",
+      "base": "7973400cd04d8ad92bbdc2b6f35acbfb3c934079",
+      "target": "198beffd1fa61739833fdcbefd90ef1d5804100c",
+      "seed": "src/utils.ts",
+      "truth": {
+        "files": [],
+        "tests": [
+          "test/api/create.ts"
+        ]
+      }
+    },
+    {
+      "id": "attrs-confirm-97f8d175",
+      "repository": "attrs",
+      "base": "6851ab593cd25f3c14393e9355d57d22bec2a074",
+      "target": "97f8d175656bc03c373a1c9038048a4d312c307c",
+      "seed": "src/attr/_make.py",
+      "truth": {
+        "files": [],
+        "tests": [
+          "tests/test_annotations.py"
+        ]
+      }
+    },
+    {
+      "id": "attrs-confirm-45de9beb",
+      "repository": "attrs",
+      "base": "ae37edd71a691b8ca797a0a53d0248543abfe12b",
+      "target": "45de9beb093d2142517ab7d1ebda6522e3d3c4ac",
+      "seed": "src/attr/_make.py",
+      "truth": {
+        "files": [
+          "src/attr/_next_gen.py"
+        ],
+        "tests": []
+      }
+    },
+    {
+      "id": "ts-pattern-confirm-e35de42e",
+      "repository": "ts-pattern",
+      "base": "514057f640860771322113aaf786b450c5c247ef",
+      "target": "e35de42e9485192fcdfebec5b8c34d617075e2b7",
+      "seed": "src/patterns.ts",
+      "truth": {
+        "files": [
+          "src/types/FindSelected.ts"
+        ],
+        "tests": []
+      }
+    },
+    {
+      "id": "ts-pattern-confirm-99aa90e9",
+      "repository": "ts-pattern",
+      "base": "b2e7566e1906068cba911825f27d76e6d53fc6c2",
+      "target": "99aa90e9248600b7f4a6bd2f85d294802164d7b5",
+      "seed": "src/errors.ts",
+      "truth": {
+        "files": [
+          "src/index.ts",
+          "src/match.ts"
+        ],
+        "tests": [
+          "tests/exhaustive-match.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "javapoet-confirm-25d19845",
+      "repository": "javapoet",
+      "base": "3d65852a482185e464c4986b862394691ac197da",
+      "target": "25d19845b866c04a2fb3e11ce3d43ccb2e7b98cd",
+      "seed": "src/main/java/com/squareup/javapoet/MethodSpec.java",
+      "truth": {
+        "files": [],
+        "tests": [
+          "src/test/java/com/squareup/javapoet/MethodSpecTest.java"
+        ]
+      }
+    },
+    {
+      "id": "javapoet-confirm-1225800f",
+      "repository": "javapoet",
+      "base": "e2ed025d5936a65836f1a6f79c750a3197f290e9",
+      "target": "1225800fdbd05d6a2b069fc1e4949f6461a7236b",
+      "seed": "src/main/java/com/squareup/javapoet/TypeSpec.java",
+      "truth": {
+        "files": [],
+        "tests": [
+          "src/test/java/com/squareup/javapoet/TypeSpecTest.java"
+        ]
+      }
+    },
+    {
+      "id": "gson-confirm-ed271aa1",
+      "repository": "gson",
+      "base": "2bc8b5ea5b4a229e07f7823325434c91219633ac",
+      "target": "ed271aa1fd9948f24e0b68f0db2cf9ed7fa52400",
+      "seed": "gson/src/main/java/com/google/gson/ToNumberPolicy.java",
+      "truth": {
+        "files": [
+          "gson/src/main/java/com/google/gson/internal/JsonReaderInternalAccess.java",
+          "gson/src/main/java/com/google/gson/internal/LazilyParsedNumber.java",
+          "gson/src/main/java/com/google/gson/internal/bind/JsonElementTypeAdapter.java",
+          "gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java",
+          "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+          "gson/src/main/java/com/google/gson/stream/JsonWriter.java"
+        ],
+        "tests": []
+      }
+    },
+    {
+      "id": "gson-confirm-2bc8b5ea",
+      "repository": "gson",
+      "base": "b1236265f4eb89781b8c9350a352732012ea961d",
+      "target": "2bc8b5ea5b4a229e07f7823325434c91219633ac",
+      "seed": "gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+      "truth": {
+        "files": [],
+        "tests": [
+          "gson/src/test/java/com/google/gson/stream/JsonWriterTest.java"
+        ]
+      }
+    }
+  ]
+}

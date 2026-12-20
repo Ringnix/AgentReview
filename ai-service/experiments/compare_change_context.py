@@ -199,7 +199,7 @@ def score(content, ids, inventory, truth):
     return scores
 
 
-def evaluate(client, model, strategy, case, config, prepared, ranked=False):
+def evaluate(client, model, strategy, case, config, prepared, ranked=False, reserve_uncovered=False):
     ids, inventory, task = prepared
     start = perf_counter()
     evidence = None
@@ -243,8 +243,19 @@ def evaluate(client, model, strategy, case, config, prepared, ranked=False):
             supported = set(included)
             selected = {kind: [number for number in raw_scores[kind]["ids"] if ids.get(number) in supported]
                         for kind in KINDS}
+            strict_scores = score(json.dumps(selected), ids, inventory, case["truth"])
+            if reserve_uncovered:
+                for kind in KINDS:
+                    if len(selected[kind]) >= 2:
+                        continue
+                    for number in raw_scores[kind]["ids"]:
+                        path = ids.get(number)
+                        if path in supported or path is None or inventory[path][0] != kind:
+                            continue
+                        selected[kind].append(number)
+                        break
             return row | {"scores": score(json.dumps(selected), ids, inventory, case["truth"]),
-                          "before_evidence_gate": raw_scores}
+                          "before_evidence_gate": raw_scores, "strict_evidence_scores": strict_scores}
         return row | {"scores": raw_scores}
     except ValueError as error:
         return row | {"error": str(error)}
@@ -358,7 +369,11 @@ def main():
     parser.add_argument("--model", default="glm-4-flash")
     parser.add_argument("--ranked-dependency", action="store_true",
                         help="replace the reverse-import arm with ranked evidence and abstention")
+    parser.add_argument("--reserve-uncovered", action="store_true",
+                        help="with ranked dependency, retain one uncovered model hint if fewer than two supported results")
     args = parser.parse_args()
+    if args.reserve_uncovered and not args.ranked_dependency:
+        parser.error("--reserve-uncovered requires --ranked-dependency")
     if not args.check and (args.output is None or not os.getenv("GLM_API_KEY")):
         parser.error("--output and GLM_API_KEY are required for inference")
     data = load_cases(args.cases)
@@ -381,6 +396,7 @@ def main():
     report = {"model": args.model, "seed": SEED, "input_token_limit": INPUT_LIMIT, "output_token_limit": OUTPUT_LIMIT,
               "predictions_per_kind": BEST_K, "chat_token_reserve": CHAT_OVERHEAD, "python": platform.python_version(),
               "dependency_strategy": "ranked-evidence" if args.ranked_dependency else "reverse-import",
+              "reserve_uncovered": args.reserve_uncovered,
               "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "cases_digest": hashlib.sha256(args.cases.read_bytes()).hexdigest(),
               "prepare_seconds": prepare_seconds, "trials": []}
@@ -392,7 +408,7 @@ def main():
             for strategy in strategies:
                 try:
                     row = evaluate(client, args.model, strategy, case, data["repositories"][case["repository"]],
-                                   prepared[case["id"]], args.ranked_dependency)
+                                   prepared[case["id"]], args.ranked_dependency, args.reserve_uncovered)
                 except (httpx.HTTPError, ValueError, KeyError) as error:
                     message = ("http_" + str(error.response.status_code)
                                if isinstance(error, httpx.HTTPStatusError) else type(error).__name__)
