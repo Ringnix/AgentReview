@@ -19,8 +19,10 @@ import httpx
 
 from app.change_impact import find_dependents
 from app.git_changes import git, read_blobs, resolve_commit
+from app.java_calls import add_java_static_calls
 from app.models import FileInput
 from app.project_context import ProjectContextBuilder
+from app.ranked_change_context import select_context
 
 ENDPOINT = "https://open.bigmodel.cn/api/paas/v4"
 STRATEGIES = ("diff", "directory", "dependency")
@@ -141,15 +143,20 @@ def provider(client, route, payload):
         sleep(2 ** retry)
 
 
-def fit_prompt(client, model, task, ordered_paths, inventory):
+def fit_prompt(client, model, task, ordered_paths, inventory, evidence=None):
     excerpts = []
     for path in ordered_paths[:16]:
-        excerpt = "\n".join(inventory[path][1].splitlines()[:EXCERPT_LINES])[:EXCERPT_CHARS]
+        excerpt = (evidence[path] if evidence is not None else
+                   "\n".join(inventory[path][1].splitlines()[:EXCERPT_LINES]))[:EXCERPT_CHARS]
         excerpts.append(f"FILE {path}\n{excerpt}")
 
     def propose(count):
         user = task + "\nBASE CONTEXT\n" + "\n\n".join(excerpts[:count])
-        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
+        instruction = SYSTEM
+        if evidence is not None:
+            instruction += (" Return an ID only if one of the numbered source excerpts supports a direct connection "
+                            "to the changed behavior. Do not fill a quota. Omit merely similar paths.")
+        messages = [{"role": "system", "content": instruction}, {"role": "user", "content": user}]
         tokens = usage_value(provider(client, "tokenizer", {"model": model, "messages": messages}), "prompt_tokens")
         return messages, tokens
 
@@ -192,12 +199,21 @@ def score(content, ids, inventory, truth):
     return scores
 
 
-def evaluate(client, model, strategy, case, config, prepared):
+def evaluate(client, model, strategy, case, config, prepared, ranked=False):
     ids, inventory, task = prepared
     start = perf_counter()
-    paths = context_paths(strategy, inventory, case["seed"], config["language"])
+    evidence = None
+    if ranked and strategy == "dependency":
+        language = config["language"]
+        patch = task.partition("\nPATCH\n")[2].rpartition("\nINVENTORY\n")[0]
+        index = dependency_index(inventory, language)
+        if language == "java":
+            add_java_static_calls(index)
+        paths, evidence = select_context(index, case["seed"], patch)
+    else:
+        paths = context_paths(strategy, inventory, case["seed"], config["language"])
     selection_done = perf_counter()
-    messages, estimated, included = fit_prompt(client, model, task, paths, inventory)
+    messages, estimated, included = fit_prompt(client, model, task, paths, inventory, evidence)
     inference_start = perf_counter()
     result = provider(client, "chat/completions", {"model": model, "messages": messages,
                       "temperature": 0.01, "max_tokens": OUTPUT_LIMIT, "response_format": {"type": "json_object"}})
@@ -221,7 +237,15 @@ def evaluate(client, model, strategy, case, config, prepared):
     if choice["finish_reason"] != "stop":
         return row | {"error": "completion_" + choice["finish_reason"]}
     try:
-        return row | {"scores": score(choice["message"]["content"], ids, inventory, case["truth"])}
+        content = choice["message"]["content"]
+        raw_scores = score(content, ids, inventory, case["truth"])
+        if evidence is not None:
+            supported = set(included)
+            selected = {kind: [number for number in raw_scores[kind]["ids"] if ids.get(number) in supported]
+                        for kind in KINDS}
+            return row | {"scores": score(json.dumps(selected), ids, inventory, case["truth"]),
+                          "before_evidence_gate": raw_scores}
+        return row | {"scores": raw_scores}
     except ValueError as error:
         return row | {"error": str(error)}
 
@@ -332,6 +356,8 @@ def main():
     parser.add_argument("--fetch", action="store_true")
     parser.add_argument("--check", action="store_true", help="validate pinned commits and labels without model calls")
     parser.add_argument("--model", default="glm-4-flash")
+    parser.add_argument("--ranked-dependency", action="store_true",
+                        help="replace the reverse-import arm with ranked evidence and abstention")
     args = parser.parse_args()
     if not args.check and (args.output is None or not os.getenv("GLM_API_KEY")):
         parser.error("--output and GLM_API_KEY are required for inference")
@@ -354,6 +380,7 @@ def main():
     randomizer.shuffle(schedule)
     report = {"model": args.model, "seed": SEED, "input_token_limit": INPUT_LIMIT, "output_token_limit": OUTPUT_LIMIT,
               "predictions_per_kind": BEST_K, "chat_token_reserve": CHAT_OVERHEAD, "python": platform.python_version(),
+              "dependency_strategy": "ranked-evidence" if args.ranked_dependency else "reverse-import",
               "started_at_utc": datetime.now(timezone.utc).isoformat(),
               "cases_digest": hashlib.sha256(args.cases.read_bytes()).hexdigest(),
               "prepare_seconds": prepare_seconds, "trials": []}
@@ -365,7 +392,7 @@ def main():
             for strategy in strategies:
                 try:
                     row = evaluate(client, args.model, strategy, case, data["repositories"][case["repository"]],
-                                   prepared[case["id"]])
+                                   prepared[case["id"]], args.ranked_dependency)
                 except (httpx.HTTPError, ValueError, KeyError) as error:
                     message = ("http_" + str(error.response.status_code)
                                if isinstance(error, httpx.HTTPStatusError) else type(error).__name__)

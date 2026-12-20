@@ -4,6 +4,7 @@ import subprocess
 import pytest
 
 from app.change_impact import ImpactCandidate, find_dependents, recommend_tests
+from app.change_report import build_packet
 from app.change_symbols import ChangedSymbol, symbols_at_lines
 from app.models import FileInput
 from app.project_context import ProjectContextBuilder
@@ -42,6 +43,12 @@ def test_snapshot_resolves_commits_and_tracks_a_rename(tmp_path: Path):
         "path": "client.py", "dependency_path": ("service.py", "client.py"), "import_lines": (1,),
     }]
     assert impact[1]["candidates"] == []
+    packet = build_packet(tmp_path, "HEAD^", "HEAD")
+    assert packet.details["ranked_base_context"] == [{
+        "path": "client.py", "seed": "service.py",
+        "excerpt": "dependent 1 hop(s)\n1: import service",
+    }]
+    assert "client.py" not in {item["path"] for item in packet.evidence.values()}
     assert changed_lines(tmp_path, change_snapshot(tmp_path, "HEAD^", "HEAD"), 0) == {
         "lines": [{"old_line": 1, "new_line": None, "text": "answer = 42"}],
         "reason": None,

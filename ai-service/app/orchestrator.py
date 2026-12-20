@@ -224,7 +224,8 @@ class Orchestrator:
                 "只输出 JSON，格式为 {\"findings\":[{\"risk\":\"HIGH\",\"title\":\"简述\","
                 "\"reason\":\"风险原因及适用条件\",\"evidence_ids\":[\"E1\"]}]}。"
                 "最多给出三条，风险级别为 CRITICAL、HIGH、MEDIUM 或 LOW。"
-                "证据编号必须来自输入。无法确认风险时返回空 findings，不推测测试已经通过。"
+                "证据编号必须来自 evidence。ranked_base_context 仅用于理解基准版本的关联，"
+                "其中摘录可能与目标版本不同。无法确认风险时返回空 findings，不推测测试已经通过。"
                 "安全问题仅描述防御性影响和修复方向。"
             )
             content, pt, ct = (client or self._client).chat(instruction, prompt)

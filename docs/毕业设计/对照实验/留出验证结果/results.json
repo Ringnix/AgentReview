@@ -1,0 +1,2007 @@
+{
+  "model": "glm-4-flash",
+  "seed": 20261219,
+  "input_token_limit": 4096,
+  "output_token_limit": 256,
+  "predictions_per_kind": 5,
+  "chat_token_reserve": 128,
+  "python": "3.13.14",
+  "dependency_strategy": "ranked-evidence",
+  "started_at_utc": "2026-12-20T09:15:26.758814+00:00",
+  "cases_digest": "fad4a752aa30fe2b1c36d8e13e4cc46411577a065fa9cd2ffd731fbff486cabf",
+  "prepare_seconds": {
+    "click-holdout-4ece17a1": 0.174,
+    "superstruct-holdout-a3165607": 0.1668,
+    "javapoet-holdout-80ddc994": 0.1602,
+    "gson-holdout-7fc4d18d": 0.1894
+  },
+  "trials": [
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/click/__init__.py",
+        "src/click/_compat.py",
+        "src/click/_termui_impl.py",
+        "src/click/_textwrap.py",
+        "src/click/_winconsole.py",
+        "src/click/decorators.py",
+        "src/click/exceptions.py",
+        "src/click/formatting.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/termui.py",
+        "src/click/testing.py"
+      ],
+      "context_candidate_paths": [
+        "src/click/__init__.py",
+        "src/click/_compat.py",
+        "src/click/_termui_impl.py",
+        "src/click/_textwrap.py",
+        "src/click/_winconsole.py",
+        "src/click/decorators.py",
+        "src/click/exceptions.py",
+        "src/click/formatting.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/termui.py",
+        "src/click/testing.py",
+        "src/click/types.py",
+        "src/click/utils.py"
+      ],
+      "context_candidates": 15,
+      "prompt_digest": "8d654bc84db0f259f312ccff80b9ccc95ce0ace831c66b8413b14701d127e17b",
+      "tokenizer_tokens": 3938,
+      "prompt_tokens": 3990,
+      "completion_tokens": 46,
+      "total_tokens": 4036,
+      "cached_tokens": null,
+      "selection_seconds": 0.0002,
+      "budget_seconds": 2.1921,
+      "inference_seconds": 2.3634,
+      "elapsed_seconds": 4.5557,
+      "scores": {
+        "files": {
+          "ids": [
+            7,
+            9,
+            11,
+            12,
+            13
+          ],
+          "predicted": [
+            "src/click/decorators.py",
+            "src/click/formatting.py",
+            "src/click/parser.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_basic.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 4
+        }
+      }
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidate_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "db58e07df15ac00ef5a5490f4e771378828f292ee99565cb4ce8d90b0200ca5c",
+      "tokenizer_tokens": 788,
+      "prompt_tokens": 840,
+      "completion_tokens": 46,
+      "total_tokens": 886,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2454,
+      "inference_seconds": 2.8663,
+      "elapsed_seconds": 3.1117,
+      "scores": {
+        "files": {
+          "ids": [
+            11,
+            7,
+            9,
+            10,
+            12
+          ],
+          "predicted": [
+            "src/click/parser.py",
+            "src/click/decorators.py",
+            "src/click/formatting.py",
+            "src/click/globals.py",
+            "src/click/shell_completion.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_basic.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 4
+        }
+      }
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/click/types.py",
+        "tests/test_context.py",
+        "tests/test_shell_completion.py",
+        "tests/test_formatting.py",
+        "src/click/__init__.py",
+        "src/click/decorators.py",
+        "src/click/exceptions.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/testing.py"
+      ],
+      "context_candidate_paths": [
+        "src/click/types.py",
+        "tests/test_context.py",
+        "tests/test_shell_completion.py",
+        "tests/test_formatting.py",
+        "src/click/__init__.py",
+        "src/click/decorators.py",
+        "src/click/exceptions.py",
+        "src/click/globals.py",
+        "src/click/parser.py",
+        "src/click/shell_completion.py",
+        "src/click/testing.py"
+      ],
+      "context_candidates": 11,
+      "prompt_digest": "8f07ce3dc34577a4a3082dee3b3c42f29f225b63124e8f7950a9f1d73a620f8b",
+      "tokenizer_tokens": 1600,
+      "prompt_tokens": 1652,
+      "completion_tokens": 160,
+      "total_tokens": 1812,
+      "cached_tokens": null,
+      "selection_seconds": 0.1379,
+      "budget_seconds": 0.2287,
+      "inference_seconds": 6.8546,
+      "elapsed_seconds": 7.2212,
+      "scores": {
+        "files": {
+          "ids": [
+            10,
+            11,
+            12
+          ],
+          "predicted": [
+            "src/click/globals.py",
+            "src/click/parser.py",
+            "src/click/shell_completion.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 3,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [],
+          "predicted": [],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 5
+        }
+      },
+      "before_evidence_gate": {
+        "files": {
+          "ids": [
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "predicted": [
+            "src/click/formatting.py",
+            "src/click/globals.py",
+            "src/click/parser.py",
+            "src/click/shell_completion.py",
+            "src/click/termui.py"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "predicted": [
+            "tests/test_arguments.py",
+            "tests/test_basic.py",
+            "tests/test_chain.py",
+            "tests/test_command_decorators.py",
+            "tests/test_commands.py"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 4
+        }
+      }
+    },
+    {
+      "case": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/structs/coercions.ts",
+        "src/structs/types.ts",
+        "src/structs/utilities.ts"
+      ],
+      "context_candidate_paths": [
+        "src/structs/coercions.ts",
+        "src/structs/types.ts",
+        "src/structs/utilities.ts"
+      ],
+      "context_candidates": 3,
+      "prompt_digest": "77b6eebdc52f0447072342f4f77049bb18503ac07933321253faa8b643564aa0",
+      "tokenizer_tokens": 1678,
+      "prompt_tokens": 1730,
+      "completion_tokens": 46,
+      "total_tokens": 1776,
+      "cached_tokens": null,
+      "selection_seconds": 0.0002,
+      "budget_seconds": 0.2539,
+      "inference_seconds": 2.09,
+      "elapsed_seconds": 2.3442,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            6,
+            7,
+            8,
+            53
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/types.ts",
+            "src/structs/utilities.ts",
+            "src/utils.ts"
+          ],
+          "invalid": 1,
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            11,
+            12,
+            13,
+            48
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/is.ts",
+            "test/api/mask.ts",
+            "test/api/validate.ts",
+            "test/typings/refine.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidate_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "02bd4ccd4b6d6b49bcd02cf6ff5c45cf21e01384d483d961b89ac11366e1e77c",
+      "tokenizer_tokens": 851,
+      "prompt_tokens": 903,
+      "completion_tokens": 46,
+      "total_tokens": 949,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2157,
+      "inference_seconds": 2.3967,
+      "elapsed_seconds": 2.6124,
+      "scores": {
+        "files": {
+          "ids": [
+            4,
+            6,
+            7,
+            9,
+            11
+          ],
+          "predicted": [
+            "src/structs/coercions.ts",
+            "src/structs/types.ts",
+            "src/structs/utilities.ts"
+          ],
+          "invalid": 2,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "predicted": [
+            "test/api/is.ts",
+            "test/api/mask.ts",
+            "test/api/validate.ts",
+            "test/typings/any.ts",
+            "test/typings/array.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/struct.ts",
+        "src/utils.ts"
+      ],
+      "context_candidate_paths": [
+        "src/struct.ts",
+        "src/utils.ts"
+      ],
+      "context_candidates": 2,
+      "prompt_digest": "9448bf21e3d5c2f72389dae0d226878272511e42c1966c976131bf89ad977e17",
+      "tokenizer_tokens": 962,
+      "prompt_tokens": 1014,
+      "completion_tokens": 46,
+      "total_tokens": 1060,
+      "cached_tokens": null,
+      "selection_seconds": 0.0248,
+      "budget_seconds": 0.251,
+      "inference_seconds": 2.656,
+      "elapsed_seconds": 2.9319,
+      "scores": {
+        "files": {
+          "ids": [
+            3,
+            8
+          ],
+          "predicted": [
+            "src/struct.ts",
+            "src/utils.ts"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 1,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [],
+          "predicted": [],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "before_evidence_gate": {
+        "files": {
+          "ids": [
+            3,
+            4,
+            6,
+            7,
+            8
+          ],
+          "predicted": [
+            "src/struct.ts",
+            "src/structs/coercions.ts",
+            "src/structs/types.ts",
+            "src/structs/utilities.ts",
+            "src/utils.ts"
+          ],
+          "invalid": 0,
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "tests": {
+          "ids": [
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "predicted": [
+            "test/api/assert.ts",
+            "test/api/create.ts",
+            "test/api/is.ts",
+            "test/api/mask.ts",
+            "test/api/validate.ts"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "gson-holdout-7fc4d18d",
+      "repository": "gson",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "gson/src/main/java/com/google/gson/internal/bind/JsonElementTypeAdapter.java",
+        "gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java",
+        "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+        "gson/src/test/java/com/google/gson/internal/bind/JsonTreeReaderTest.java",
+        "gson/src/main/java/com/google/gson/internal/NonNullElementWrapperList.java",
+        "gson/src/main/java/com/google/gson/JsonElement.java",
+        "gson/src/test/java/com/google/gson/GsonBuilderTest.java",
+        "gson/src/test/java/com/google/gson/JsonParserTest.java",
+        "gson/src/test/java/com/google/gson/JsonArrayTest.java",
+        "gson/src/test/java/com/google/gson/JsonObjectTest.java",
+        "gson/src/test/java/com/google/gson/SubsetTest.java"
+      ],
+      "context_candidate_paths": [
+        "gson/src/main/java/com/google/gson/internal/bind/JsonElementTypeAdapter.java",
+        "gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java",
+        "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+        "gson/src/test/java/com/google/gson/internal/bind/JsonTreeReaderTest.java",
+        "gson/src/main/java/com/google/gson/internal/NonNullElementWrapperList.java",
+        "gson/src/main/java/com/google/gson/JsonElement.java",
+        "gson/src/test/java/com/google/gson/GsonBuilderTest.java",
+        "gson/src/test/java/com/google/gson/JsonParserTest.java",
+        "gson/src/test/java/com/google/gson/JsonArrayTest.java",
+        "gson/src/test/java/com/google/gson/JsonObjectTest.java",
+        "gson/src/test/java/com/google/gson/SubsetTest.java"
+      ],
+      "context_candidates": 11,
+      "prompt_digest": "2c88fa630a2edc1ec512a424194f522dba9e71b9142cfde399dc6339af224e6e",
+      "tokenizer_tokens": 3662,
+      "prompt_tokens": 3714,
+      "completion_tokens": 256,
+      "total_tokens": 3970,
+      "cached_tokens": null,
+      "selection_seconds": 0.6084,
+      "budget_seconds": 0.3047,
+      "inference_seconds": 11.4889,
+      "elapsed_seconds": 12.402,
+      "error": "completion_length"
+    },
+    {
+      "case": "gson-holdout-7fc4d18d",
+      "repository": "gson",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "gson/src/main/java/com/google/gson/ExclusionStrategy.java",
+        "gson/src/main/java/com/google/gson/FieldAttributes.java",
+        "gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+        "gson/src/main/java/com/google/gson/FieldNamingStrategy.java"
+      ],
+      "context_candidate_paths": [
+        "gson/src/main/java/com/google/gson/ExclusionStrategy.java",
+        "gson/src/main/java/com/google/gson/FieldAttributes.java",
+        "gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+        "gson/src/main/java/com/google/gson/FieldNamingStrategy.java",
+        "gson/src/main/java/com/google/gson/FormattingStyle.java",
+        "gson/src/main/java/com/google/gson/Gson.java",
+        "gson/src/main/java/com/google/gson/GsonBuilder.java",
+        "gson/src/main/java/com/google/gson/InstanceCreator.java",
+        "gson/src/main/java/com/google/gson/JsonDeserializationContext.java",
+        "gson/src/main/java/com/google/gson/JsonDeserializer.java",
+        "gson/src/main/java/com/google/gson/JsonElement.java",
+        "gson/src/main/java/com/google/gson/JsonIOException.java",
+        "gson/src/main/java/com/google/gson/JsonNull.java",
+        "gson/src/main/java/com/google/gson/JsonObject.java",
+        "gson/src/main/java/com/google/gson/JsonParseException.java",
+        "gson/src/main/java/com/google/gson/JsonParser.java",
+        "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+        "gson/src/main/java/com/google/gson/JsonSerializationContext.java",
+        "gson/src/main/java/com/google/gson/JsonSerializer.java",
+        "gson/src/main/java/com/google/gson/JsonStreamParser.java",
+        "gson/src/main/java/com/google/gson/JsonSyntaxException.java",
+        "gson/src/main/java/com/google/gson/LongSerializationPolicy.java",
+        "gson/src/main/java/com/google/gson/ReflectionAccessFilter.java",
+        "gson/src/main/java/com/google/gson/Strictness.java",
+        "gson/src/main/java/com/google/gson/ToNumberPolicy.java",
+        "gson/src/main/java/com/google/gson/ToNumberStrategy.java",
+        "gson/src/main/java/com/google/gson/TypeAdapter.java",
+        "gson/src/main/java/com/google/gson/TypeAdapterFactory.java",
+        "gson/src/main/java/com/google/gson/package-info.java"
+      ],
+      "context_candidates": 29,
+      "prompt_digest": "56a7a838774de27571960df855bbe5051a8de33f55be999d6780e441e41c7ff5",
+      "tokenizer_tokens": 3743,
+      "prompt_tokens": 3795,
+      "completion_tokens": 46,
+      "total_tokens": 3841,
+      "cached_tokens": null,
+      "selection_seconds": 0.0013,
+      "budget_seconds": 1.8752,
+      "inference_seconds": 3.3016,
+      "elapsed_seconds": 5.1781,
+      "scores": {
+        "files": {
+          "ids": [
+            18,
+            15,
+            6,
+            7,
+            28
+          ],
+          "predicted": [
+            "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+            "gson/src/main/java/com/google/gson/JsonObject.java",
+            "gson/src/main/java/com/google/gson/Gson.java",
+            "gson/src/main/java/com/google/gson/GsonBuilder.java",
+            "gson/src/main/java/com/google/gson/TypeAdapter.java"
+          ],
+          "invalid": 0,
+          "tp": 2,
+          "fp": 3,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            101,
+            105,
+            95,
+            96,
+            100
+          ],
+          "predicted": [
+            "gson/src/test/java/com/google/gson/JsonArrayTest.java",
+            "gson/src/test/java/com/google/gson/JsonObjectTest.java",
+            "gson/src/test/java/com/google/gson/GsonTest.java",
+            "gson/src/test/java/com/google/gson/GsonTypeAdapterTest.java",
+            "gson/src/test/java/com/google/gson/JsonArrayAsListTest.java"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        }
+      }
+    },
+    {
+      "case": "gson-holdout-7fc4d18d",
+      "repository": "gson",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidate_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "36b5a27e6f4efa00d9082d583b89549dc5fec0edb959739960547b8202243e8d",
+      "tokenizer_tokens": 2662,
+      "prompt_tokens": 2714,
+      "completion_tokens": 46,
+      "total_tokens": 2760,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2925,
+      "inference_seconds": 2.9588,
+      "elapsed_seconds": 3.2513,
+      "scores": {
+        "files": {
+          "ids": [
+            12,
+            18,
+            20,
+            21,
+            28
+          ],
+          "predicted": [
+            "gson/src/main/java/com/google/gson/JsonElement.java",
+            "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+            "gson/src/main/java/com/google/gson/JsonSerializer.java",
+            "gson/src/main/java/com/google/gson/JsonStreamParser.java",
+            "gson/src/main/java/com/google/gson/TypeAdapter.java"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 3
+        },
+        "tests": {
+          "ids": [
+            101,
+            105,
+            106,
+            107,
+            109
+          ],
+          "predicted": [
+            "gson/src/test/java/com/google/gson/JsonArrayTest.java",
+            "gson/src/test/java/com/google/gson/JsonObjectTest.java",
+            "gson/src/test/java/com/google/gson/JsonParserParameterizedTest.java",
+            "gson/src/test/java/com/google/gson/JsonParserTest.java",
+            "gson/src/test/java/com/google/gson/JsonStreamParserTest.java"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        }
+      }
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "strategy": "dependency",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/main/java/com/squareup/javapoet/ClassName.java",
+        "src/main/java/com/squareup/javapoet/CodeBlock.java",
+        "src/main/java/com/squareup/javapoet/AnnotationSpec.java",
+        "src/main/java/com/squareup/javapoet/ArrayTypeName.java",
+        "src/main/java/com/squareup/javapoet/JavaFile.java",
+        "src/main/java/com/squareup/javapoet/MethodSpec.java",
+        "src/main/java/com/squareup/javapoet/TypeSpec.java",
+        "src/main/java/com/squareup/javapoet/FieldSpec.java",
+        "src/main/java/com/squareup/javapoet/ParameterSpec.java",
+        "src/main/java/com/squareup/javapoet/ParameterizedTypeName.java",
+        "src/main/java/com/squareup/javapoet/TypeName.java",
+        "src/main/java/com/squareup/javapoet/TypeVariableName.java",
+        "src/main/java/com/squareup/javapoet/WildcardTypeName.java",
+        "src/test/java/com/squareup/javapoet/CodeWriterTest.java",
+        "src/main/java/com/squareup/javapoet/Util.java"
+      ],
+      "context_candidate_paths": [
+        "src/main/java/com/squareup/javapoet/ClassName.java",
+        "src/main/java/com/squareup/javapoet/CodeBlock.java",
+        "src/main/java/com/squareup/javapoet/AnnotationSpec.java",
+        "src/main/java/com/squareup/javapoet/ArrayTypeName.java",
+        "src/main/java/com/squareup/javapoet/JavaFile.java",
+        "src/main/java/com/squareup/javapoet/MethodSpec.java",
+        "src/main/java/com/squareup/javapoet/TypeSpec.java",
+        "src/main/java/com/squareup/javapoet/FieldSpec.java",
+        "src/main/java/com/squareup/javapoet/ParameterSpec.java",
+        "src/main/java/com/squareup/javapoet/ParameterizedTypeName.java",
+        "src/main/java/com/squareup/javapoet/TypeName.java",
+        "src/main/java/com/squareup/javapoet/TypeVariableName.java",
+        "src/main/java/com/squareup/javapoet/WildcardTypeName.java",
+        "src/test/java/com/squareup/javapoet/CodeWriterTest.java",
+        "src/main/java/com/squareup/javapoet/Util.java"
+      ],
+      "context_candidates": 15,
+      "prompt_digest": "f08d4a250193e9c93d82e813c84cff3734359ee678f19c759dbb92e75a3e1d81",
+      "tokenizer_tokens": 2739,
+      "prompt_tokens": 2791,
+      "completion_tokens": 103,
+      "total_tokens": 2894,
+      "cached_tokens": null,
+      "selection_seconds": 0.2826,
+      "budget_seconds": 0.2226,
+      "inference_seconds": 8.0384,
+      "elapsed_seconds": 8.5436,
+      "scores": {
+        "files": {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            6
+          ],
+          "predicted": [
+            "src/main/java/com/squareup/javapoet/AnnotationSpec.java",
+            "src/main/java/com/squareup/javapoet/ArrayTypeName.java",
+            "src/main/java/com/squareup/javapoet/ClassName.java",
+            "src/main/java/com/squareup/javapoet/CodeBlock.java",
+            "src/main/java/com/squareup/javapoet/FieldSpec.java"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            24
+          ],
+          "predicted": [
+            "src/test/java/com/squareup/javapoet/CodeWriterTest.java"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        }
+      },
+      "before_evidence_gate": {
+        "files": {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            6
+          ],
+          "predicted": [
+            "src/main/java/com/squareup/javapoet/AnnotationSpec.java",
+            "src/main/java/com/squareup/javapoet/ArrayTypeName.java",
+            "src/main/java/com/squareup/javapoet/ClassName.java",
+            "src/main/java/com/squareup/javapoet/CodeBlock.java",
+            "src/main/java/com/squareup/javapoet/FieldSpec.java"
+          ],
+          "invalid": 0,
+          "tp": 0,
+          "fp": 5,
+          "fn": 2
+        },
+        "tests": {
+          "ids": [
+            24,
+            25,
+            26,
+            27,
+            28
+          ],
+          "predicted": [
+            "src/test/java/com/squareup/javapoet/CodeWriterTest.java",
+            "src/test/java/com/squareup/javapoet/FieldSpecTest.java",
+            "src/test/java/com/squareup/javapoet/FileReadingTest.java",
+            "src/test/java/com/squareup/javapoet/FileWritingTest.java",
+            "src/test/java/com/squareup/javapoet/JavaFileTest.java"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "strategy": "diff",
+      "model_returned": "glm-4-flash",
+      "context_paths": [],
+      "context_candidate_paths": [],
+      "context_candidates": 0,
+      "prompt_digest": "daffc1a34225b8b917e4b95d8f65de44ab7446c6c026e0bccbbe0120f26612e4",
+      "tokenizer_tokens": 1213,
+      "prompt_tokens": 1265,
+      "completion_tokens": 46,
+      "total_tokens": 1311,
+      "cached_tokens": null,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2596,
+      "inference_seconds": 2.2696,
+      "elapsed_seconds": 2.5291,
+      "scores": {
+        "files": {
+          "ids": [
+            3,
+            4,
+            6,
+            7,
+            9
+          ],
+          "predicted": [
+            "src/main/java/com/squareup/javapoet/ClassName.java",
+            "src/main/java/com/squareup/javapoet/CodeBlock.java",
+            "src/main/java/com/squareup/javapoet/FieldSpec.java",
+            "src/main/java/com/squareup/javapoet/JavaFile.java",
+            "src/main/java/com/squareup/javapoet/MethodSpec.java"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            24,
+            25,
+            28,
+            29,
+            30
+          ],
+          "predicted": [
+            "src/test/java/com/squareup/javapoet/CodeWriterTest.java",
+            "src/test/java/com/squareup/javapoet/FieldSpecTest.java",
+            "src/test/java/com/squareup/javapoet/JavaFileTest.java",
+            "src/test/java/com/squareup/javapoet/LineWrapperTest.java",
+            "src/test/java/com/squareup/javapoet/MethodSpecTest.java"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "strategy": "directory",
+      "model_returned": "glm-4-flash",
+      "context_paths": [
+        "src/main/java/com/squareup/javapoet/AnnotationSpec.java",
+        "src/main/java/com/squareup/javapoet/ArrayTypeName.java",
+        "src/main/java/com/squareup/javapoet/ClassName.java",
+        "src/main/java/com/squareup/javapoet/CodeBlock.java",
+        "src/main/java/com/squareup/javapoet/FieldSpec.java",
+        "src/main/java/com/squareup/javapoet/JavaFile.java",
+        "src/main/java/com/squareup/javapoet/LineWrapper.java",
+        "src/main/java/com/squareup/javapoet/MethodSpec.java",
+        "src/main/java/com/squareup/javapoet/NameAllocator.java",
+        "src/main/java/com/squareup/javapoet/ParameterSpec.java"
+      ],
+      "context_candidate_paths": [
+        "src/main/java/com/squareup/javapoet/AnnotationSpec.java",
+        "src/main/java/com/squareup/javapoet/ArrayTypeName.java",
+        "src/main/java/com/squareup/javapoet/ClassName.java",
+        "src/main/java/com/squareup/javapoet/CodeBlock.java",
+        "src/main/java/com/squareup/javapoet/FieldSpec.java",
+        "src/main/java/com/squareup/javapoet/JavaFile.java",
+        "src/main/java/com/squareup/javapoet/LineWrapper.java",
+        "src/main/java/com/squareup/javapoet/MethodSpec.java",
+        "src/main/java/com/squareup/javapoet/NameAllocator.java",
+        "src/main/java/com/squareup/javapoet/ParameterSpec.java",
+        "src/main/java/com/squareup/javapoet/ParameterizedTypeName.java",
+        "src/main/java/com/squareup/javapoet/TypeName.java",
+        "src/main/java/com/squareup/javapoet/TypeSpec.java",
+        "src/main/java/com/squareup/javapoet/TypeVariableName.java",
+        "src/main/java/com/squareup/javapoet/Util.java",
+        "src/main/java/com/squareup/javapoet/WildcardTypeName.java"
+      ],
+      "context_candidates": 16,
+      "prompt_digest": "6c52b8f2514401a216dad9e847f5e025579a38cd9f042e35202a4701789adf7e",
+      "tokenizer_tokens": 3869,
+      "prompt_tokens": 3921,
+      "completion_tokens": 46,
+      "total_tokens": 3967,
+      "cached_tokens": null,
+      "selection_seconds": 0.0002,
+      "budget_seconds": 1.776,
+      "inference_seconds": 6.1016,
+      "elapsed_seconds": 7.8778,
+      "scores": {
+        "files": {
+          "ids": [
+            3,
+            4,
+            6,
+            7,
+            8
+          ],
+          "predicted": [
+            "src/main/java/com/squareup/javapoet/ClassName.java",
+            "src/main/java/com/squareup/javapoet/CodeBlock.java",
+            "src/main/java/com/squareup/javapoet/FieldSpec.java",
+            "src/main/java/com/squareup/javapoet/JavaFile.java",
+            "src/main/java/com/squareup/javapoet/LineWrapper.java"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        },
+        "tests": {
+          "ids": [
+            24,
+            25,
+            28,
+            29,
+            30
+          ],
+          "predicted": [
+            "src/test/java/com/squareup/javapoet/CodeWriterTest.java",
+            "src/test/java/com/squareup/javapoet/FieldSpecTest.java",
+            "src/test/java/com/squareup/javapoet/JavaFileTest.java",
+            "src/test/java/com/squareup/javapoet/LineWrapperTest.java",
+            "src/test/java/com/squareup/javapoet/MethodSpecTest.java"
+          ],
+          "invalid": 0,
+          "tp": 1,
+          "fp": 4,
+          "fn": 1
+        }
+      }
+    }
+  ],
+  "scored_cases": [
+    "click-holdout-4ece17a1",
+    "javapoet-holdout-80ddc994",
+    "superstruct-holdout-a3165607"
+  ],
+  "summary": {
+    "diff": {
+      "attempts": 4,
+      "scored": 3,
+      "failures": {},
+      "prompt_tokens": {
+        "sum": 3008,
+        "mean": 1002.667,
+        "max": 1265
+      },
+      "completion_tokens": {
+        "sum": 138,
+        "mean": 46,
+        "max": 46
+      },
+      "total_tokens": {
+        "sum": 3146,
+        "mean": 1048.667,
+        "max": 1311
+      },
+      "elapsed_seconds": 2.6124,
+      "selection_seconds": 0.0,
+      "budget_seconds": 0.2454,
+      "inference_seconds": 2.3967,
+      "files": {
+        "tp": 2,
+        "fp": 13,
+        "fn": 4,
+        "precision": 0.133333,
+        "recall": 0.333333,
+        "f1": 0.190476
+      },
+      "tests": {
+        "tp": 2,
+        "fp": 13,
+        "fn": 6,
+        "precision": 0.133333,
+        "recall": 0.25,
+        "f1": 0.173913
+      }
+    },
+    "directory": {
+      "attempts": 4,
+      "scored": 3,
+      "failures": {},
+      "prompt_tokens": {
+        "sum": 9641,
+        "mean": 3213.667,
+        "max": 3990
+      },
+      "completion_tokens": {
+        "sum": 138,
+        "mean": 46,
+        "max": 46
+      },
+      "total_tokens": {
+        "sum": 9779,
+        "mean": 3259.667,
+        "max": 4036
+      },
+      "elapsed_seconds": 4.5557,
+      "selection_seconds": 0.0002,
+      "budget_seconds": 1.776,
+      "inference_seconds": 2.3634,
+      "files": {
+        "tp": 3,
+        "fp": 12,
+        "fn": 3,
+        "precision": 0.2,
+        "recall": 0.5,
+        "f1": 0.285714
+      },
+      "tests": {
+        "tp": 2,
+        "fp": 13,
+        "fn": 6,
+        "precision": 0.133333,
+        "recall": 0.25,
+        "f1": 0.173913
+      }
+    },
+    "dependency": {
+      "attempts": 4,
+      "scored": 3,
+      "failures": {
+        "completion_length": 1
+      },
+      "prompt_tokens": {
+        "sum": 5457,
+        "mean": 1819,
+        "max": 2791
+      },
+      "completion_tokens": {
+        "sum": 309,
+        "mean": 103,
+        "max": 160
+      },
+      "total_tokens": {
+        "sum": 5766,
+        "mean": 1922,
+        "max": 2894
+      },
+      "elapsed_seconds": 7.2212,
+      "selection_seconds": 0.1379,
+      "budget_seconds": 0.2287,
+      "inference_seconds": 6.8546,
+      "files": {
+        "tp": 1,
+        "fp": 9,
+        "fn": 5,
+        "precision": 0.1,
+        "recall": 0.166667,
+        "f1": 0.125
+      },
+      "tests": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    }
+  },
+  "by_repository": {
+    "click": {
+      "diff": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 840,
+          "mean": 840,
+          "max": 840
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 886,
+          "mean": 886,
+          "max": 886
+        },
+        "elapsed_seconds": 3.1117,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2454,
+        "inference_seconds": 2.8663,
+        "files": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.2,
+          "recall": 0.2,
+          "f1": 0.2
+        }
+      },
+      "directory": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 3990,
+          "mean": 3990,
+          "max": 3990
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 4036,
+          "mean": 4036,
+          "max": 4036
+        },
+        "elapsed_seconds": 4.5557,
+        "selection_seconds": 0.0002,
+        "budget_seconds": 2.1921,
+        "inference_seconds": 2.3634,
+        "files": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.2,
+          "recall": 0.2,
+          "f1": 0.2
+        }
+      },
+      "dependency": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1652,
+          "mean": 1652,
+          "max": 1652
+        },
+        "completion_tokens": {
+          "sum": 160,
+          "mean": 160,
+          "max": 160
+        },
+        "total_tokens": {
+          "sum": 1812,
+          "mean": 1812,
+          "max": 1812
+        },
+        "elapsed_seconds": 7.2212,
+        "selection_seconds": 0.1379,
+        "budget_seconds": 0.2287,
+        "inference_seconds": 6.8546,
+        "files": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 5,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "superstruct": {
+      "diff": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 903,
+          "mean": 903,
+          "max": 903
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 949,
+          "mean": 949,
+          "max": 949
+        },
+        "elapsed_seconds": 2.6124,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2157,
+        "inference_seconds": 2.3967,
+        "files": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "directory": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1730,
+          "mean": 1730,
+          "max": 1730
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 1776,
+          "mean": 1776,
+          "max": 1776
+        },
+        "elapsed_seconds": 2.3442,
+        "selection_seconds": 0.0002,
+        "budget_seconds": 0.2539,
+        "inference_seconds": 2.09,
+        "files": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0,
+          "precision": 0.4,
+          "recall": 1.0,
+          "f1": 0.571429
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "dependency": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1014,
+          "mean": 1014,
+          "max": 1014
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 1060,
+          "mean": 1060,
+          "max": 1060
+        },
+        "elapsed_seconds": 2.9319,
+        "selection_seconds": 0.0248,
+        "budget_seconds": 0.251,
+        "inference_seconds": 2.656,
+        "files": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "javapoet": {
+      "diff": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1265,
+          "mean": 1265,
+          "max": 1265
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 1311,
+          "mean": 1311,
+          "max": 1311
+        },
+        "elapsed_seconds": 2.5291,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2596,
+        "inference_seconds": 2.2696,
+        "files": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        }
+      },
+      "directory": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 3921,
+          "mean": 3921,
+          "max": 3921
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 3967,
+          "mean": 3967,
+          "max": 3967
+        },
+        "elapsed_seconds": 7.8778,
+        "selection_seconds": 0.0002,
+        "budget_seconds": 1.776,
+        "inference_seconds": 6.1016,
+        "files": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        }
+      },
+      "dependency": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 2791,
+          "mean": 2791,
+          "max": 2791
+        },
+        "completion_tokens": {
+          "sum": 103,
+          "mean": 103,
+          "max": 103
+        },
+        "total_tokens": {
+          "sum": 2894,
+          "mean": 2894,
+          "max": 2894
+        },
+        "elapsed_seconds": 8.5436,
+        "selection_seconds": 0.2826,
+        "budget_seconds": 0.2226,
+        "inference_seconds": 8.0384,
+        "files": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "gson": {
+      "diff": {
+        "attempts": 1,
+        "scored": 0,
+        "failures": {}
+      },
+      "directory": {
+        "attempts": 1,
+        "scored": 0,
+        "failures": {}
+      },
+      "dependency": {
+        "attempts": 1,
+        "scored": 0,
+        "failures": {
+          "completion_length": 1
+        }
+      }
+    }
+  },
+  "by_language": {
+    "java": {
+      "diff": {
+        "attempts": 2,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1265,
+          "mean": 1265,
+          "max": 1265
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 1311,
+          "mean": 1311,
+          "max": 1311
+        },
+        "elapsed_seconds": 2.5291,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2596,
+        "inference_seconds": 2.2696,
+        "files": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        }
+      },
+      "directory": {
+        "attempts": 2,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 3921,
+          "mean": 3921,
+          "max": 3921
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 3967,
+          "mean": 3967,
+          "max": 3967
+        },
+        "elapsed_seconds": 7.8778,
+        "selection_seconds": 0.0002,
+        "budget_seconds": 1.776,
+        "inference_seconds": 6.1016,
+        "files": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        }
+      },
+      "dependency": {
+        "attempts": 2,
+        "scored": 1,
+        "failures": {
+          "completion_length": 1
+        },
+        "prompt_tokens": {
+          "sum": 2791,
+          "mean": 2791,
+          "max": 2791
+        },
+        "completion_tokens": {
+          "sum": 103,
+          "mean": 103,
+          "max": 103
+        },
+        "total_tokens": {
+          "sum": 2894,
+          "mean": 2894,
+          "max": 2894
+        },
+        "elapsed_seconds": 8.5436,
+        "selection_seconds": 0.2826,
+        "budget_seconds": 0.2226,
+        "inference_seconds": 8.0384,
+        "files": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "python": {
+      "diff": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 840,
+          "mean": 840,
+          "max": 840
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 886,
+          "mean": 886,
+          "max": 886
+        },
+        "elapsed_seconds": 3.1117,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2454,
+        "inference_seconds": 2.8663,
+        "files": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.2,
+          "recall": 0.2,
+          "f1": 0.2
+        }
+      },
+      "directory": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 3990,
+          "mean": 3990,
+          "max": 3990
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 4036,
+          "mean": 4036,
+          "max": 4036
+        },
+        "elapsed_seconds": 4.5557,
+        "selection_seconds": 0.0002,
+        "budget_seconds": 2.1921,
+        "inference_seconds": 2.3634,
+        "files": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 4,
+          "precision": 0.2,
+          "recall": 0.2,
+          "f1": 0.2
+        }
+      },
+      "dependency": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1652,
+          "mean": 1652,
+          "max": 1652
+        },
+        "completion_tokens": {
+          "sum": 160,
+          "mean": 160,
+          "max": 160
+        },
+        "total_tokens": {
+          "sum": 1812,
+          "mean": 1812,
+          "max": 1812
+        },
+        "elapsed_seconds": 7.2212,
+        "selection_seconds": 0.1379,
+        "budget_seconds": 0.2287,
+        "inference_seconds": 6.8546,
+        "files": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 5,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    },
+    "typescript": {
+      "diff": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 903,
+          "mean": 903,
+          "max": 903
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 949,
+          "mean": 949,
+          "max": 949
+        },
+        "elapsed_seconds": 2.6124,
+        "selection_seconds": 0.0,
+        "budget_seconds": 0.2157,
+        "inference_seconds": 2.3967,
+        "files": {
+          "tp": 1,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.2,
+          "recall": 0.5,
+          "f1": 0.285714
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "directory": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1730,
+          "mean": 1730,
+          "max": 1730
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 1776,
+          "mean": 1776,
+          "max": 1776
+        },
+        "elapsed_seconds": 2.3442,
+        "selection_seconds": 0.0002,
+        "budget_seconds": 0.2539,
+        "inference_seconds": 2.09,
+        "files": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0,
+          "precision": 0.4,
+          "recall": 1.0,
+          "f1": 0.571429
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "dependency": {
+        "attempts": 1,
+        "scored": 1,
+        "failures": {},
+        "prompt_tokens": {
+          "sum": 1014,
+          "mean": 1014,
+          "max": 1014
+        },
+        "completion_tokens": {
+          "sum": 46,
+          "mean": 46,
+          "max": 46
+        },
+        "total_tokens": {
+          "sum": 1060,
+          "mean": 1060,
+          "max": 1060
+        },
+        "elapsed_seconds": 2.9319,
+        "selection_seconds": 0.0248,
+        "budget_seconds": 0.251,
+        "inference_seconds": 2.656,
+        "files": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5
+        },
+        "tests": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      }
+    }
+  },
+  "dependency_diagnostics": [
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "files",
+      "path": "src/click/exceptions.py",
+      "graph_candidate": true,
+      "in_prompt": true,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "files",
+      "path": "src/click/types.py",
+      "graph_candidate": true,
+      "in_prompt": true,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "tests",
+      "path": "tests/test_basic.py",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": true,
+      "dependency_hit": false
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "tests",
+      "path": "tests/test_formatting.py",
+      "graph_candidate": true,
+      "in_prompt": true,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "tests",
+      "path": "tests/test_info_dict.py",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "tests",
+      "path": "tests/test_normalization.py",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "click-holdout-4ece17a1",
+      "repository": "click",
+      "kind": "tests",
+      "path": "tests/test_types.py",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "kind": "files",
+      "path": "src/structs/utilities.ts",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": true,
+      "dependency_hit": false
+    },
+    {
+      "case": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "kind": "files",
+      "path": "src/utils.ts",
+      "graph_candidate": true,
+      "in_prompt": true,
+      "diff_hit": false,
+      "dependency_hit": true
+    },
+    {
+      "case": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "kind": "tests",
+      "path": "test/typings/tuple.ts",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "kind": "files",
+      "path": "src/main/java/com/squareup/javapoet/JavaFile.java",
+      "graph_candidate": true,
+      "in_prompt": true,
+      "diff_hit": true,
+      "dependency_hit": false
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "kind": "files",
+      "path": "src/main/java/com/squareup/javapoet/TypeSpec.java",
+      "graph_candidate": true,
+      "in_prompt": true,
+      "diff_hit": false,
+      "dependency_hit": false
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "kind": "tests",
+      "path": "src/test/java/com/squareup/javapoet/JavaFileTest.java",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": true,
+      "dependency_hit": false
+    },
+    {
+      "case": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "kind": "tests",
+      "path": "src/test/java/com/squareup/javapoet/TypeSpecTest.java",
+      "graph_candidate": false,
+      "in_prompt": false,
+      "diff_hit": false,
+      "dependency_hit": false
+    }
+  ]
+}

@@ -50,7 +50,7 @@ def build_packet(repo: Path, base: str, target: str) -> ChangePacket:
     changes = snapshot["changes"]
     if not changes or len(changes) > 500:
         raise ValueError("请选择有文件差异且变更不超过 500 个文件的提交")
-    impact = impact_snapshot(repo, snapshot, 2)
+    impact = impact_snapshot(repo, snapshot, 2, include_ranked_context=True)
     evidence = {}
     sampled_files = 0
     truncated = False
@@ -90,6 +90,7 @@ def build_packet(repo: Path, base: str, target: str) -> ChangePacket:
             "path_count": len(side["candidates"]),
             "test_count": len(side["recommended_tests"]),
         } for side in impact],
+        "ranked_base_context": impact[0]["ranked_context"],
         "evidence": evidence,
     }, evidence)
 

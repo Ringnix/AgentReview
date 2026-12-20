@@ -65,11 +65,12 @@ def read_blobs(repo: Path, object_ids: list[bytes]):
         offset += size_bytes + 1
 
 
-def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
+def impact_snapshot(repo: Path, snapshot: dict, max_depth: int, *, include_ranked_context: bool = False) -> list[dict]:
     from app.change_impact import find_dependents, recommend_tests
     from app.java_calls import add_java_static_calls
     from app.models import FileInput
     from app.project_context import ProjectContextBuilder
+    from app.ranked_change_context import select_context
 
     results = []
     for side, path_key in (("base", "old_path"), ("target", "new_path")):
@@ -127,6 +128,20 @@ def impact_snapshot(repo: Path, snapshot: dict, max_depth: int) -> list[dict]:
             "candidates": paths,
             "recommended_tests": recommendations,
         })
+        if include_ranked_context and side == "base":
+            snippets = {}
+            for seed in list(paths_to_changes)[:3]:
+                if seed not in index.index:
+                    continue
+                patch = git(repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames",
+                            "--unified=1", commit, snapshot["target_commit"], "--", seed)
+                if not patch or len(patch) > 5500:
+                    continue
+                ranked, evidence = select_context(index, seed, patch.decode("utf-8", errors="replace"))
+                for path in ranked[:2]:
+                    if path not in seeds:
+                        snippets.setdefault(path, {"path": path, "seed": seed, "excerpt": evidence[path][:500]})
+            results[-1]["ranked_context"] = list(snippets.values())
     return results
 
 

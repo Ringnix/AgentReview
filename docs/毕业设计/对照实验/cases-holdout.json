@@ -1,0 +1,114 @@
+{
+  "repositories": {
+    "click": {
+      "url": "https://github.com/pallets/click.git",
+      "language": "python",
+      "extension": ".py",
+      "production": [
+        "src/click/"
+      ],
+      "test_pattern": "^tests/(?:[^/]+/)*test_[^/]+\\.py$"
+    },
+    "superstruct": {
+      "url": "https://github.com/ianstormtaylor/superstruct.git",
+      "language": "typescript",
+      "extension": ".ts",
+      "production": [
+        "src/"
+      ],
+      "test_pattern": "^test/(?:(?:api|typings)/[^/]+\\.ts|(?:[^/]+/)*[^/]+\\.test\\.ts)$"
+    },
+    "javapoet": {
+      "url": "https://github.com/square/javapoet.git",
+      "language": "java",
+      "extension": ".java",
+      "production": [
+        "src/main/java/com/squareup/javapoet/"
+      ],
+      "test_pattern": "^src/test/java/.+Test\\.java$"
+    },
+    "gson": {
+      "url": "https://github.com/google/gson.git",
+      "language": "java",
+      "extension": ".java",
+      "production": [
+        "gson/src/main/java/com/google/gson/"
+      ],
+      "test_pattern": "^gson/src/test/java/com/google/gson/(?:(?:internal|stream)/(?:[^/]+/)*)?[^/]+Test\\.java$"
+    }
+  },
+  "cases": [
+    {
+      "id": "click-holdout-4ece17a1",
+      "repository": "click",
+      "base": "8a47580a00f3404e7071b9ecfec3692a1e18309f",
+      "target": "4ece17a107d7b2e8bc3bd14356c2b53038fe41cf",
+      "seed": "src/click/core.py",
+      "truth": {
+        "files": [
+          "src/click/exceptions.py",
+          "src/click/types.py"
+        ],
+        "tests": [
+          "tests/test_basic.py",
+          "tests/test_formatting.py",
+          "tests/test_info_dict.py",
+          "tests/test_normalization.py",
+          "tests/test_types.py"
+        ]
+      }
+    },
+    {
+      "id": "superstruct-holdout-a3165607",
+      "repository": "superstruct",
+      "base": "4a812f8b3ed8241795cbba61867220d3cf7e157e",
+      "target": "a3165607d90418a12668601a3007d7533ba21e11",
+      "seed": "src/structs/refinements.ts",
+      "truth": {
+        "files": [
+          "src/structs/utilities.ts",
+          "src/utils.ts"
+        ],
+        "tests": [
+          "test/typings/tuple.ts"
+        ]
+      }
+    },
+    {
+      "id": "javapoet-holdout-80ddc994",
+      "repository": "javapoet",
+      "base": "25d19845b866c04a2fb3e11ce3d43ccb2e7b98cd",
+      "target": "80ddc99409399bd15b06509a6e3e75cb4117b8d2",
+      "seed": "src/main/java/com/squareup/javapoet/CodeWriter.java",
+      "truth": {
+        "files": [
+          "src/main/java/com/squareup/javapoet/JavaFile.java",
+          "src/main/java/com/squareup/javapoet/TypeSpec.java"
+        ],
+        "tests": [
+          "src/test/java/com/squareup/javapoet/JavaFileTest.java",
+          "src/test/java/com/squareup/javapoet/TypeSpecTest.java"
+        ]
+      }
+    },
+    {
+      "id": "gson-holdout-7fc4d18d",
+      "repository": "gson",
+      "base": "f9513020ba76a4f471fd7b750b6b6beb08d7327f",
+      "target": "7fc4d18d58f39299bcb52fc98ae51b1b7655b9d4",
+      "seed": "gson/src/main/java/com/google/gson/JsonArray.java",
+      "truth": {
+        "files": [
+          "gson/src/main/java/com/google/gson/JsonObject.java",
+          "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+          "gson/src/main/java/com/google/gson/internal/bind/JsonElementTypeAdapter.java",
+          "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java"
+        ],
+        "tests": [
+          "gson/src/test/java/com/google/gson/JsonPrimitiveTest.java",
+          "gson/src/test/java/com/google/gson/internal/bind/JsonTreeWriterTest.java"
+        ]
+      }
+    }
+  ]
+}
