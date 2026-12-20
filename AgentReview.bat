@@ -385,11 +385,98 @@ function Test-DatabasePort {
     }
 }
 
+function Get-MySqlConfiguration {
+    param([string] $MySqlExecutable)
+
+    $configured = Get-LocalSetting MYSQL_DEFAULTS_FILE
+    if ($configured) {
+        if (!(Test-Path -LiteralPath $configured -PathType Leaf)) {
+            throw "MYSQL_DEFAULTS_FILE does not point to a file: $configured"
+        }
+        $configured = (Get-Item -LiteralPath $configured).FullName
+    }
+
+    $registered = @(
+        Get-CimInstance Win32_Service -Filter "PathName LIKE '%mysqld.exe%'" -ErrorAction SilentlyContinue |
+            ForEach-Object {
+                if ($_.PathName -match '^\s*(?:"([^"]+)"|([^"]+?\.exe))\s+(.*)$') {
+                    $executable = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
+                    $arguments = $Matches[3]
+                    if ([Environment]::ExpandEnvironmentVariables($executable) -eq $MySqlExecutable -and
+                        $arguments -match '(?:^|\s)"?--defaults-file=(?:"([^"]+)"|([^"]+)"(?=\s|$)|([^\s"]+))') {
+                        $path = $Matches[1], $Matches[2], $Matches[3] | Where-Object { $_ } | Select-Object -First 1
+                        $path = [Environment]::ExpandEnvironmentVariables($path)
+                        if (Test-Path -LiteralPath $path -PathType Leaf) {
+                            $path = (Get-Item -LiteralPath $path).FullName
+                            if (!$configured -or $path -eq $configured) {
+                                [pscustomobject] @{ Path = $path; ServiceName = $_.Name; State = $_.State; StartMode = $_.StartMode }
+                            }
+                        }
+                    }
+                }
+            }
+    )
+    if ($registered.Count -gt 1) {
+        throw 'Multiple MySQL configurations match this installation. Set MYSQL_DEFAULTS_FILE to the configuration for this database.'
+    }
+    if ($registered.Count -eq 1) { return $registered[0] }
+    if ($configured) { return [pscustomobject] @{ Path = $configured } }
+
+    $paths = @((Join-Path $env:MYSQL_HOME 'my.ini'))
+    if ($env:ProgramData) {
+        $paths += Join-Path $env:ProgramData "MySQL/$(Split-Path $env:MYSQL_HOME -Leaf)/my.ini"
+    }
+    foreach ($path in $paths) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return [pscustomobject] @{ Path = $path } }
+    }
+    throw "No MySQL configuration was found. Set MYSQL_DEFAULTS_FILE to the existing my.ini. Checked: $($paths -join ', ')"
+}
+
+function Start-WindowsMySqlService {
+    param($Configuration)
+
+    $name = $Configuration.ServiceName
+    if ($Configuration.State -ne 'Running' -and $Configuration.State -ne 'Start Pending') {
+        if ($Configuration.StartMode -eq 'Disabled') { throw "The Windows MySQL service $name is disabled." }
+        try {
+            Start-Service -Name $name -ErrorAction Stop
+        } catch {
+            $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+            if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw }
+            Write-Host "Approve the Windows prompt to start the MySQL service $name."
+            try {
+                $sc = Join-Path ([Environment]::SystemDirectory) 'sc.exe'
+                $result = Start-Process -FilePath $sc -ArgumentList 'start', ('"' + $name + '"') -Verb RunAs -WindowStyle Hidden -PassThru -Wait
+            } catch {
+                throw "Could not start the Windows MySQL service $name. Approve the administrator prompt or start it in Windows Services. $($_.Exception.Message)"
+            }
+            # 1056 means another process started the service in the meantime.
+            if ($result.ExitCode -notin 0, 1056) {
+                throw "Windows could not start the MySQL service $name (error $($result.ExitCode)). Configuration: $($Configuration.Path)."
+            }
+        }
+    }
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+        if (Test-DatabasePort) { Write-Host "Windows MySQL service $name is ready."; return }
+        if ((Get-Service -Name $name).Status -eq 'Stopped') { break }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "Windows MySQL service $name did not listen on port $env:DB_PORT. Check the service configuration: $($Configuration.Path)."
+}
+
 function Start-LocalDatabase {
     if (Test-DatabasePort) { return }
     if (!$env:MYSQL_HOME) { throw 'Set MYSQL_HOME to start local MySQL.' }
     $mysql = Join-Path $env:MYSQL_HOME 'bin/mysqld.exe'
-    $myIni = Join-Path $env:MYSQL_HOME 'my.ini'
+    if (!(Test-Path -LiteralPath $mysql -PathType Leaf)) { throw "MySQL server executable was not found: $mysql" }
+    $mysql = (Get-Item -LiteralPath $mysql).FullName
+    $configuration = Get-MySqlConfiguration $mysql
+    if ($configuration.ServiceName) {
+        Start-WindowsMySqlService $configuration
+        return
+    }
+    $myIni = $configuration.Path
+    Write-Host "Starting local MySQL with $myIni"
     $log = Join-Path $root 'logs/mysql-local'
     $process = Start-Process -FilePath $mysql -PassThru -WindowStyle Hidden `
         -ArgumentList ('"--defaults-file=' + $myIni + '"'), '--standalone', '--console', '--bind-address=127.0.0.1', "--port=$env:DB_PORT" `
@@ -399,11 +486,14 @@ function Start-LocalDatabase {
         startTicks = [string] $process.StartTime.ToUniversalTime().Ticks
     } | ConvertTo-Json -Compress | Set-Content -LiteralPath $mysqlRecord
     for ($attempt = 0; $attempt -lt 40; $attempt++) {
-        if ($process.HasExited) { break }
+        if ($process.HasExited) {
+            Remove-Item -LiteralPath $mysqlRecord -ErrorAction SilentlyContinue
+            throw "MySQL exited with code $($process.ExitCode). Configuration: $myIni. Logs: $log.err and $log.out."
+        }
         if (Test-DatabasePort) { Write-Host 'Started local MySQL.'; return }
         Start-Sleep -Milliseconds 500
     }
-    throw "MySQL did not start. See $log.err."
+    throw "MySQL did not listen on port $env:DB_PORT within 20 seconds. Logs: $log.err and $log.out."
 }
 
 function Stop-LocalDatabase {
