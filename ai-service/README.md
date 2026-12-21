@@ -53,7 +53,7 @@ ai-service/
 
 ## 启动
 
-在 Windows 上可用项目根目录的 AgentReview.bat 一起启动前端、Java 和 AI 服务。先在 ai-service 中创建虚拟环境并安装依赖。
+在 Windows 上可用项目根目录的 AgentReview.bat 一起启动前端、Java 和 AI 服务。先在 ai-service 中创建虚拟环境并安装依赖。批处理入口优先使用系统自带的 Windows PowerShell 5.1。
 
 ```bash
 python -m venv .venv

@@ -1,6 +1,6 @@
 # backend —— Spring Boot 业务后端
 
-后端包含认证、项目、提交、双模式评审、任务取消与重试、问题反馈、报告和统计。Windows 使用根目录的 AgentReview.bat 一体启停。backend/start.bat、backend/start-ai.bat 和 backend/stop.bat 是指向同一入口的后端快捷方式。首次部署参见[部署说明](../docs/综合拓展/07-部署与验收.md)。
+后端包含认证、项目、提交、双模式评审、任务取消与重试、问题反馈、报告和统计。Windows 使用根目录的 AgentReview.bat 一体启停。backend/start.bat、backend/start-ai.bat 和 backend/stop.bat 是指向同一入口的后端快捷方式。首次部署参见[部署说明](../docs/综合拓展/07-部署与验收.md)。批处理入口优先使用系统自带的 Windows PowerShell 5.1。
 
 ## 职责
 

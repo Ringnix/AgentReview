@@ -6,7 +6,7 @@ Vue 3、Vite、Axios、Vue Router 和 Motion。界面样式采用 Uiverse 表单
 
 ## 启动
 
-Windows 下可用根目录的 AgentReview.bat 一体启停。frontend/start.bat 和 frontend/stop.bat 通过同一入口单独管理前端。
+Windows 下可用根目录的 AgentReview.bat 一体启停。frontend/start.bat 和 frontend/stop.bat 通过同一入口单独管理前端。批处理入口优先使用系统自带的 Windows PowerShell 5.1。
 
 先按[项目说明](../README.md)启动 Java 后端和 MySQL。使用 AI 模式时，再启动 Python 服务，并在系统设置中填写个人 API Key，或使用已配置的服务端默认密钥。
 
