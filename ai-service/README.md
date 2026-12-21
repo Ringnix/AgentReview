@@ -55,7 +55,7 @@ ai-service/
 
 毕设分支的变更分析可通过 `CHANGE_REPOSITORY_ROOT` 启用。目录的直接子目录可作为本机 Git 仓库导入。配置与验证见[变更影响分析](../docs/毕业设计/README.md)。
 
-在 Windows 上可用项目根目录的 AgentReview.bat 一起启动前端、Java 和 AI 服务。先在 ai-service 中创建虚拟环境并安装依赖。
+在 Windows 上可用项目根目录的 AgentReview.bat 一起启动前端、Java 和 AI 服务。批处理入口优先使用系统自带的 Windows PowerShell 5.1。先在 ai-service 中创建虚拟环境并安装依赖。
 
 ```bash
 python -m venv .venv

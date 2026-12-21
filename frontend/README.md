@@ -6,7 +6,7 @@ Vue 3、Vite、Axios、Vue Router 和 Motion。界面样式采用 Uiverse 表单
 
 ## 启动
 
-Windows 下可用根目录的 AgentReview.bat 一体启停。frontend/start.bat 和 frontend/stop.bat 通过同一入口单独管理前端。
+Windows 下可用根目录的 AgentReview.bat 一体启停。批处理入口优先使用系统自带的 Windows PowerShell 5.1。frontend/start.bat 和 frontend/stop.bat 通过同一入口单独管理前端。
 
 一体入口首次拉起 Windows MySQL 服务时可能弹出管理员确认。前端快捷方式要求后端和数据库先处于可用状态。
 

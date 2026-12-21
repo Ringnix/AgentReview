@@ -2,10 +2,11 @@
 setlocal DisableDelayedExpansion
 set "AGENTREVIEW_LAUNCHER=%~f0"
 set "PWSH="
-for /f "delims=" %%I in ('where pwsh.exe 2^>nul') do if not defined PWSH set "PWSH=%%I"
-if not defined PWSH if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" set "PWSH=%ProgramFiles%\PowerShell\7\pwsh.exe"
+call :check_pwsh "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not defined PWSH call :check_pwsh "%ProgramFiles%\PowerShell\7\pwsh.exe"
+if not defined PWSH for /f "delims=" %%I in ('where.exe pwsh.exe 2^>nul') do if not defined PWSH call :check_pwsh "%%I"
 if not defined PWSH (
-    echo PowerShell 7.4 or later is required. Install it and try again.
+    echo No compatible PowerShell was found. Enable Windows PowerShell 5.1 or install PowerShell 7.
     set "RESULT=1"
     goto hold
 )
@@ -16,7 +17,7 @@ if errorlevel 1 (
     set "RESULT=1"
     goto hold
 )
-"%PWSH%" -NoLogo -NoProfile -File "%RUNNER%" %*
+"%PWSH%" -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File "%RUNNER%" %*
 set "RESULT=%ERRORLEVEL%"
 del /q "%RUNNER%" >nul 2>&1
 if "%RESULT%"=="0" (
@@ -29,8 +30,15 @@ if "%RESULT%"=="0" (
 echo.
 if not defined AGENTREVIEW_NO_PAUSE pause
 exit /b %RESULT%
+
+:check_pwsh
+if not exist "%~1" exit /b 0
+"%~1" -NoLogo -NoProfile -Command "if ($PSVersionTable.PSVersion -lt [version]'5.1') { exit 1 }" >nul 2>&1
+if not errorlevel 1 set "PWSH=%~1"
+exit /b 0
+
 :__AGENTREVIEW_POWERSHELL__
-#requires -Version 7.4
+#requires -Version 5.1
 param(
     [ValidateSet('start', 'stop', 'toggle')] [string] $Mode = 'toggle',
     [ValidateSet('All', 'Backend', 'Frontend')] [string] $Component = 'All',
@@ -97,9 +105,10 @@ function Stop-ServiceRun {
 function Stop-ServiceProcess {
     param([Diagnostics.Process] $Process)
 
+    if ($Process.HasExited) { return }
     try {
-        $Process.Kill($true)
-    } catch [InvalidOperationException] {
+        & "$env:SystemRoot\System32\taskkill.exe" /PID $Process.Id /T /F 2>&1 | Out-Null
+    } catch {
         if (!$Process.HasExited) { throw }
     }
     if (!$Process.WaitForExit(8000)) {
@@ -114,9 +123,17 @@ function Wait-ServiceHttp {
     do {
         if ($Process.HasExited) { throw "The process exited with code $($Process.ExitCode)." }
         try {
-            $response = Invoke-WebRequest -Uri $Url -TimeoutSec 2 -NoProxy -ErrorAction Stop
-            if ($response.StatusCode -eq 200 -and !$Process.HasExited) { return }
-        } catch {
+            $request = [Net.WebRequest]::CreateHttp($Url)
+            $request.Proxy = $null
+            $request.Timeout = 2000
+            $response = $request.GetResponse()
+            try {
+                if ($response.StatusCode -eq 200 -and !$Process.HasExited) { return }
+            } finally {
+                $response.Dispose()
+            }
+        } catch [Net.WebException] {
+            if ($_.Exception.Response) { $_.Exception.Response.Dispose() }
             # A starting server may refuse the connection until it is ready.
         }
         Start-Sleep -Milliseconds 400
@@ -155,9 +172,19 @@ function Start-ServiceRun {
     }
 
     $path = Join-Path $script:RuntimeDirectory "$Name.json"
-    $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -WorkingDirectory $Directory `
-        -Environment $Environment -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout `
-        -RedirectStandardError $stderr
+    $previousEnvironment = @{}
+    try {
+        foreach ($variableName in $Environment.Keys) {
+            $previousEnvironment[$variableName] = [Environment]::GetEnvironmentVariable($variableName)
+            [Environment]::SetEnvironmentVariable($variableName, $Environment[$variableName])
+        }
+        $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -WorkingDirectory $Directory `
+            -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    } finally {
+        foreach ($variableName in $previousEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($variableName, $previousEnvironment[$variableName])
+        }
+    }
     try {
         @{
             pid = $process.Id
@@ -180,6 +207,7 @@ function Test-BackendJar {
     param([string] $Path)
 
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    if ($PSVersionTable.PSEdition -eq 'Desktop') { Add-Type -AssemblyName System.IO.Compression.FileSystem }
     try {
         $archive = [IO.Compression.ZipFile]::OpenRead($Path)
         try {
@@ -521,6 +549,7 @@ function Stop-LocalDatabase {
 }
 
 function Set-ApplicationEnvironment {
+    Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1')
     $java = @((Get-LocalSetting JAVA21_HOME), (Get-LocalSetting JDK21_HOME), (Get-LocalSetting JAVA_HOME), 'C:/Program Files/Java/jdk-21.0.12.1') |
         Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'bin/java.exe')) } | Select-Object -First 1
     if (!$java) { throw 'JDK 21 was not found. Set JAVA21_HOME.' }
@@ -531,7 +560,11 @@ function Set-ApplicationEnvironment {
     foreach ($name in 'JWT_SECRET', 'AI_SERVICE_SHARED_SECRET', 'REVIEW_CREDENTIAL_SECRET') {
         $secretPath = Join-Path $secretDir "$name.dpapi"
         if (!(Test-Path -LiteralPath $secretPath)) {
-            $secret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+            $bytes = New-Object byte[] 48
+            $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+            try { $generator.GetBytes($bytes) }
+            finally { $generator.Dispose() }
+            $secret = [Convert]::ToBase64String($bytes)
             $secret | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString |
                 Set-Content -LiteralPath $secretPath
         }
