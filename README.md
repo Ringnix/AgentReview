@@ -25,7 +25,7 @@ Vue 通过同源 API 访问 Spring Boot，列表删除和回弹动画使用 Moti
 | 操作与运行 | [部署与验收](docs/综合拓展/07-部署与验收.md) · [演示提纲](docs/综合拓展/08-演示流程与答辩提纲.md) |
 | 设计与接口 | [需求与概要设计](docs/专项设计/01-需求分析与概要设计.md) · [详细设计](docs/综合拓展/01-技术可行性与详细设计.md) · [API 契约](docs/综合拓展/02-API契约与错误码.md) · [Agent 和输出 Schema](docs/综合拓展/03-Agent设计与输出Schema.md) |
 | 验证与实验 | [测试报告](docs/综合拓展/04-测试用例与测试报告.md) · [对照实验](docs/综合拓展/05-多Agent效果实验.md) |
-| 课程报告 | [专项设计](docs/专项设计/03-专项设计报告.docx) · [综合拓展](docs/综合拓展/06-综合拓展报告.docx) · [交付索引与验收范围](docs/综合拓展/README.md) |
+| 课程报告 | [专项设计](docs/专项设计/03-专项设计报告.docx) · [专项设计 PDF](docs/专项设计/03-专项设计报告.pdf) · [综合拓展](docs/综合拓展/06-综合拓展报告.docx) · [综合拓展 PDF](docs/综合拓展/06-综合拓展报告.pdf) · [图表与复测数据](docs/双设证据/说明.md) · [交付索引与验收范围](docs/综合拓展/README.md) |
 | 模块说明 | [Java 后端](backend/README.md) · [Python AI 服务](ai-service/README.md) · [Vue 前端](frontend/README.md) |
 
 仓库维护约定见 [AGENTS.md](AGENTS.md)。

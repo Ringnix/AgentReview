@@ -1,0 +1,10 @@
+﻿suite,run,executed,passed,failed,skipped,seconds,exit_code
+Java,1,208,208,0,0,70.065,0
+Java,2,208,208,0,0,60.019,0
+Java,3,208,208,0,0,51.675,0
+Python,1,74,71,0,3,7.186,0
+Python,2,74,71,0,3,2.607,0
+Python,3,74,71,0,3,2.535,0
+Vite,1,,,,,7.938,0
+Vite,2,,,,,7.149,0
+Vite,3,,,,,7.549,0

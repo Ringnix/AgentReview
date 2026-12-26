@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="432pt" height="187.2pt" viewBox="0 0 432 187.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-26T18:44:21.363744</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 187.2 
+L 432 187.2 
+L 432 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 64.00024 155.19976 
+L 428.99976 155.19976 
+L 428.99976 3.00024 
+L 64.00024 3.00024 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 64.00024 142.394512 
+L 411.61883 142.394512 
+L 411.61883 128.491671 
+L 64.00024 128.491671 
+z
+" clip-path="url(#pa146f8ee02)" style="fill: #526875"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 64.00024 69.221666 
+L 139.569499 69.221666 
+L 139.569499 55.318825 
+L 64.00024 55.318825 
+z
+" clip-path="url(#pa146f8ee02)" style="fill: #526875"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 64.00024 125.564757 
+L 94.227944 125.564757 
+L 94.227944 111.661917 
+L 64.00024 111.661917 
+z
+" clip-path="url(#pa146f8ee02)" style="fill: #346f91"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 64.00024 52.391911 
+L 94.227944 52.391911 
+L 94.227944 38.48907 
+L 64.00024 38.48907 
+z
+" clip-path="url(#pa146f8ee02)" style="fill: #346f91"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 64.00024 108.735003 
+L 169.797202 108.735003 
+L 169.797202 94.832162 
+L 64.00024 94.832162 
+z
+" clip-path="url(#pa146f8ee02)" style="fill: #9c4a2f"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 64.00024 35.562157 
+L 79.114092 35.562157 
+L 79.114092 21.659316 
+L 64.00024 21.659316 
+z
+" clip-path="url(#pa146f8ee02)" style="fill: #9c4a2f"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m854002024c" d="M 0 0 
+L 0 3.5 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m854002024c" x="64.00024" y="155.19976" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: middle" x="64.00024" y="169.934135" transform="rotate(-0 64.00024 169.934135)">0</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m854002024c" x="139.569499" y="155.19976" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: middle" x="139.569499" y="169.934135" transform="rotate(-0 139.569499 169.934135)">5</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m854002024c" x="215.138758" y="155.19976" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: middle" x="215.138758" y="169.934135" transform="rotate(-0 215.138758 169.934135)">10</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m854002024c" x="290.708016" y="155.19976" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: middle" x="290.708016" y="169.934135" transform="rotate(-0 290.708016 169.934135)">15</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m854002024c" x="366.277275" y="155.19976" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: middle" x="366.277275" y="169.934135" transform="rotate(-0 366.277275 169.934135)">20</text>
+     </g>
+    </g>
+    <g id="text_6">
+     <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: middle" x="246.5" y="182.934135" transform="rotate(-0 246.5 182.934135)">报告条目数（条）</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_6">
+      <defs>
+       <path id="m6e4defa4be" d="M 0 0 
+L -3.5 0 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m6e4defa4be" x="64.00024" y="118.613337" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: end" x="57.00024" y="122.480524" transform="rotate(-0 57.00024 122.480524)">预设缺陷片段</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m6e4defa4be" x="64.00024" y="45.440491" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: end" x="57.00024" y="49.307678" transform="rotate(-0 57.00024 49.307678)">参照片段</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_9">
+    <path d="M 64.00024 155.19976 
+L 64.00024 3.00024 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 64.00024 155.19976 
+L 428.99976 155.19976 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="legend_1">
+    <g id="patch_11">
+     <path d="M 145.7 18.834615 
+L 163.7 18.834615 
+L 163.7 12.534615 
+L 145.7 12.534615 
+z
+" style="fill: #526875"/>
+    </g>
+    <g id="text_9">
+     <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: start" x="170.9" y="18.834615" transform="rotate(-0 170.9 18.834615)">规则</text>
+    </g>
+    <g id="patch_12">
+     <path d="M 206.9 18.834615 
+L 224.9 18.834615 
+L 224.9 12.534615 
+L 206.9 12.534615 
+z
+" style="fill: #346f91"/>
+    </g>
+    <g id="text_10">
+     <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: start" x="232.1" y="18.834615" transform="rotate(-0 232.1 18.834615)">单 Agent</text>
+    </g>
+    <g id="patch_13">
+     <path d="M 286.1 18.834615 
+L 304.1 18.834615 
+L 304.1 12.534615 
+L 286.1 12.534615 
+z
+" style="fill: #9c4a2f"/>
+    </g>
+    <g id="text_11">
+     <text style="font-size: 9px; font-family: 'SimSun', 'DejaVu Sans'; text-anchor: start" x="311.3" y="18.834615" transform="rotate(-0 311.3 18.834615)">多 Agent</text>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pa146f8ee02">
+   <rect x="64.00024" y="3.00024" width="364.99952" height="152.19952"/>
+  </clipPath>
+ </defs>
+</svg>
