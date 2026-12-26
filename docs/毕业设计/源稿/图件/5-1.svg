@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="433.44pt" height="90pt" viewBox="0 0 433.44 90" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-26T18:43:41.873152</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 90 
+L 433.44 90 
+L 433.44 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 8.343234 69.779858 
+L 94.899737 69.779858 
+Q 96.502635 69.779858 96.502635 68.519866 
+L 96.502635 20.640139 
+Q 96.502635 19.380146 94.899737 19.380146 
+L 8.343234 19.380146 
+Q 6.740336 19.380146 6.740336 20.640139 
+L 6.740336 68.519866 
+Q 6.740336 69.779858 8.343234 69.779858 
+z
+" clip-path="url(#padc57e9960)" style="fill: #edf4f7; stroke: #35566b; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 115.203114 69.779858 
+L 201.759617 69.779858 
+Q 203.362515 69.779858 203.362515 68.519866 
+L 203.362515 20.640139 
+Q 203.362515 19.380146 201.759617 19.380146 
+L 115.203114 19.380146 
+Q 113.600216 19.380146 113.600216 20.640139 
+L 113.600216 68.519866 
+Q 113.600216 69.779858 115.203114 69.779858 
+z
+" clip-path="url(#padc57e9960)" style="fill: #edf4f7; stroke: #35566b; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 222.062994 69.779858 
+L 308.619497 69.779858 
+Q 310.222395 69.779858 310.222395 68.519866 
+L 310.222395 20.640139 
+Q 310.222395 19.380146 308.619497 19.380146 
+L 222.062994 19.380146 
+Q 220.460096 19.380146 220.460096 20.640139 
+L 220.460096 68.519866 
+Q 220.460096 69.779858 222.062994 69.779858 
+z
+" clip-path="url(#padc57e9960)" style="fill: #edf4f7; stroke: #35566b; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 328.922874 69.779858 
+L 415.479377 69.779858 
+Q 417.082275 69.779858 417.082275 68.519866 
+L 417.082275 20.640139 
+Q 417.082275 19.380146 415.479377 19.380146 
+L 328.922874 19.380146 
+Q 327.319976 19.380146 327.319976 20.640139 
+L 327.319976 68.519866 
+Q 327.319976 69.779858 328.922874 69.779858 
+z
+" clip-path="url(#padc57e9960)" style="fill: #edf4f7; stroke: #35566b; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(33.621485 42.301262)">锁定版本</text>
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(33.621485 52.0972)">选取源码</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(131.481365 42.297043)">分配证据编号</text>
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(140.481365 52.128137)">生成候选</text>
+   </g>
+   <g id="patch_6">
+    <path d="M 97.967784 44.580002 
+Q 104.516083 44.580002 110.058151 44.580002 
+" style="fill: none; stroke: #35566b; stroke-width: 0.9; stroke-linecap: round"/>
+    <path d="M 106.458151 42.780002 
+L 110.058151 44.580002 
+L 106.458151 46.380002 
+" style="fill: none; stroke: #35566b; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(247.341245 42.244309)">校验引证</text>
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(242.841245 52.145715)">按维度汇总</text>
+   </g>
+   <g id="patch_7">
+    <path d="M 204.827664 44.580002 
+Q 211.375963 44.580002 216.918031 44.580002 
+" style="fill: none; stroke: #35566b; stroke-width: 0.9; stroke-linecap: round"/>
+    <path d="M 213.318031 42.780002 
+L 216.918031 44.580002 
+L 213.318031 46.380002 
+" style="fill: none; stroke: #35566b; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(354.201125 42.275247)">更新报告</text>
+    <text style="font-size: 9px; font-family: 'Microsoft YaHei', 'Arial', 'DejaVu Sans', sans-serif" transform="translate(354.201125 52.131653)">存储原文</text>
+   </g>
+   <g id="patch_8">
+    <path d="M 311.687544 44.580002 
+Q 318.235843 44.580002 323.777911 44.580002 
+" style="fill: none; stroke: #35566b; stroke-width: 0.9; stroke-linecap: round"/>
+    <path d="M 320.177911 42.780002 
+L 323.777911 44.580002 
+L 320.177911 46.380002 
+" style="fill: none; stroke: #35566b; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="padc57e9960">
+   <rect x="3.00024" y="3.00024" width="427.43952" height="83.99952"/>
+  </clipPath>
+ </defs>
+</svg>

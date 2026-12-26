@@ -2,6 +2,11 @@
 
 Design and Implementation of a Multi-Agent-Based Software Change Impact Analysis System
 
+## 论文、图件与复测
+
+- [毕业论文审阅稿 Word](毕业论文审阅稿.docx) · [PDF](毕业论文审阅稿.pdf) · [正文源稿](源稿/论文.md)
+- [图件与绘图脚本](源稿/) · [逐提交记录、三轮复测及复现方法](源稿/数据/说明.md)
+
 ## 实现范围
 
 沿用双设平台的多语言文件索引、智能体调度和证据核验。毕设以 Git 提交对为输入，定位本次变更，追溯依赖传播路径，给出候选测试及风险理由。双设基线为 a0db520。

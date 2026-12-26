@@ -1,0 +1,39 @@
+﻿path,old_line,new_line,text,declaration
+src/click/decorators.py,5,,from collections import abc,
+src/click/decorators.py,528,,class HelpOption(Option):,HelpOption
+src/click/decorators.py,,527,"def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:",help_option
+src/click/decorators.py,531,,"    """"""",HelpOption
+src/click/decorators.py,532,,,HelpOption
+src/click/decorators.py,533,,    def __init__(,HelpOption.__init__
+src/click/decorators.py,534,,"        self,",HelpOption.__init__
+src/click/decorators.py,535,,"        param_decls: abc.Sequence[str] | None = None,",HelpOption.__init__
+src/click/decorators.py,536,,"        **kwargs: t.Any,",HelpOption.__init__
+src/click/decorators.py,537,,    ) -> None:,HelpOption.__init__
+src/click/decorators.py,538,,        if not param_decls:,HelpOption.__init__
+src/click/decorators.py,539,,"            param_decls = (""--help"",)",HelpOption.__init__
+src/click/decorators.py,541,,"        kwargs.setdefault(""is_flag"", True)",HelpOption.__init__
+src/click/decorators.py,542,,"        kwargs.setdefault(""expose_value"", False)",HelpOption.__init__
+src/click/decorators.py,543,,"        kwargs.setdefault(""is_eager"", True)",HelpOption.__init__
+src/click/decorators.py,544,,"        kwargs.setdefault(""help"", _(""Show this message and exit.""))",HelpOption.__init__
+src/click/decorators.py,545,,"        kwargs.setdefault(""callback"", self.show_help)",HelpOption.__init__
+src/click/decorators.py,546,,,HelpOption.__init__
+src/click/decorators.py,547,,"        super().__init__(param_decls, **kwargs)",HelpOption.__init__
+src/click/decorators.py,,531,    :param param_decls: One or more option names. Defaults to the single,help_option
+src/click/decorators.py,,532,"        value ``""--help""``.",help_option
+src/click/decorators.py,,533,    :param kwargs: Extra arguments are passed to :func:`option`.,help_option
+src/click/decorators.py,,534,"    """"""",help_option
+src/click/decorators.py,549,,    @staticmethod,HelpOption.show_help
+src/click/decorators.py,,542,    if not param_decls:,help_option
+src/click/decorators.py,,543,"        param_decls = (""--help"",)",help_option
+src/click/decorators.py,557,,"def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:",help_option
+src/click/decorators.py,558,,"    """"""Decorator for the pre-configured ``--help`` option defined above.",help_option
+src/click/decorators.py,,545,"    kwargs.setdefault(""is_flag"", True)",help_option
+src/click/decorators.py,,546,"    kwargs.setdefault(""expose_value"", False)",help_option
+src/click/decorators.py,,547,"    kwargs.setdefault(""is_eager"", True)",help_option
+src/click/decorators.py,,548,"    kwargs.setdefault(""help"", _(""Show this message and exit.""))",help_option
+src/click/decorators.py,,549,"    kwargs.setdefault(""callback"", show_help)",help_option
+src/click/decorators.py,560,,    :param param_decls: One or more option names. Defaults to the single,help_option
+src/click/decorators.py,561,,"        value ``""--help""``.",help_option
+src/click/decorators.py,562,,    :param kwargs: Extra arguments are passed to :func:`option`.,help_option
+src/click/decorators.py,563,,"    """"""",help_option
+src/click/decorators.py,564,,"    kwargs.setdefault(""cls"", HelpOption)",help_option
